@@ -140,8 +140,39 @@ namespace EverLoader.Services
             using var canvas = new SKCanvas(bmp);
             canvas.Clear(SKColors.Transparent);
             using var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
+
+            // Enlarging a small image (e.g. a 256x224 game screenshot) with smooth filtering smears the pixel art.
+            // First enlarge by a whole number with hard pixel edges, then smooth-scale only the small remainder.
+            var scale = Math.Min(destRect.Width / srcRect.Width, destRect.Height / srcRect.Height);
+            var k = (int)Math.Floor(scale);
+            if (k >= 2)
+            {
+                using var crisp = new SKBitmap(new SKImageInfo(srcRect.Width * k, srcRect.Height * k, SKColorType.Rgba8888, SKAlphaType.Premul));
+                using (var c = new SKCanvas(crisp))
+                using (var nearest = new SKPaint { FilterQuality = SKFilterQuality.None, IsAntialias = false })
+                {
+                    c.Clear(SKColors.Transparent);
+                    c.DrawBitmap(source, srcRect, SKRect.Create(0, 0, crisp.Width, crisp.Height), nearest);
+                }
+                canvas.DrawBitmap(crisp, SKRect.Create(0, 0, crisp.Width, crisp.Height), destRect, paint);
+                return bmp;
+            }
             canvas.DrawBitmap(source, srcRect, destRect, paint);
             return bmp;
+        }
+
+        /// <summary>Width of the original image a game's banner was made from (0 if unknown).</summary>
+        public static int BannerSourceWidth(GameInfo game)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(game.ImageBanner)) return 0;
+                var src = GamesManager.GetSourceImagePath(game.ImageBanner);
+                if (!File.Exists(src)) return 0;
+                using var codec = SKCodec.Create(src);
+                return codec?.Info.Width ?? 0;
+            }
+            catch { return 0; }
         }
 
         /// <summary>Fit inside width x height keeping aspect ratio, centered on a transparent canvas.</summary>

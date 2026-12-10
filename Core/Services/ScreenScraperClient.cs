@@ -25,6 +25,7 @@ namespace EverLoader.Services
         public string SystemName { get; set; }
         public string BoxArtUrl { get; set; }
         public string[] BannerUrls { get; set; } = Array.Empty<string>(); // screenshots first, then title screens and fan art
+        public bool HasFanart { get; set; }
         public bool IsExactRomMatch { get; set; }
     }
 
@@ -322,7 +323,10 @@ namespace EverLoader.Services
                 .Select(m => m.url);
 
             game.BoxArtUrl = OfType("box-2D").FirstOrDefault();
-            game.BannerUrls = OfType("ss").Concat(OfType("sstitle")).Concat(OfType("fanart")).Distinct().ToArray();
+            // fan art first: it's high resolution (often 1920x1080), while in-game screenshots are tiny
+            // (256x224 on NES) and look blurry when stretched to the 1920x551 banner
+            game.HasFanart = OfType("fanart").Any();
+            game.BannerUrls = OfType("fanart").Concat(OfType("ss")).Concat(OfType("sstitle")).Distinct().ToArray();
             return game;
         }
 

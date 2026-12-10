@@ -1197,9 +1197,13 @@ namespace EverLoader.Services
                     {
                         var found = await FindOnScreenScraper(game, GetCleanedTitle(game.romTitle), skipSearchWhenExact: true);
                         var exact = found.FirstOrDefault(g => g.IsExactRomMatch);
+                        // a banner made from a small screenshot looks blurry: replace it (with fan art when there is
+                        // some, otherwise the screenshot is redrawn with sharp pixel scaling)
+                        var srcW = ImageManager.BannerSourceWidth(game);
+                        bool Upgrade(SsGame g) => srcW > 0 && srcW < 1000 && g.BannerUrls.Length > 0;
                         if (exact != null)
                         {
-                            await ApplyScreenScraperGame(game, exact, setTitle: true, replaceBanner: false);
+                            await ApplyScreenScraperGame(game, exact, setTitle: true, replaceBanner: Upgrade(exact));
                             log.Add($"{game.Id}: exact ROM match → {exact.Name} (box art {(exact.BoxArtUrl != null ? "yes" : "no")})");
                             continue;
                         }
@@ -1207,7 +1211,7 @@ namespace EverLoader.Services
                         var byName = found.Where(g => GetCompareTitle(g.Name) == compareTitle).ToList();
                         if (byName.Count > 0 && byName.All(g => g.SystemId == byName[0].SystemId))
                         {
-                            await ApplyScreenScraperGame(game, byName[0], setTitle: false, replaceBanner: false);
+                            await ApplyScreenScraperGame(game, byName[0], setTitle: false, replaceBanner: Upgrade(byName[0]));
                             log.Add($"{game.Id}: name match → {byName[0].Name}");
                         }
                         else log.Add($"{game.Id}: no confident match ({found.Count} name result(s))");
