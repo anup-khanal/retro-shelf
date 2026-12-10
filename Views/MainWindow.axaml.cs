@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -69,6 +70,11 @@ namespace EverLoader.Views
             _appSettings = sp.GetRequiredService<AppSettings>();
             _userSettingsManager = sp.GetRequiredService<UserSettingsManager>();
             _screenScraper = sp.GetRequiredService<ScreenScraperClient>();
+            _imageManager.ImagesUpdated += g => Dispatcher.UIThread.Post(() => OnGameImagesUpdated(g));
+            _gamesManager.FetchingGame += (g, on) => Dispatcher.UIThread.Post(() =>
+            {
+                if (_cards.TryGetValue(g.Id, out var c)) c.IsFetching = on;
+            });
 
             InitializeComponent();
 
@@ -225,7 +231,7 @@ namespace EverLoader.Views
             {
                 _nav.Add(new NavItem { IsHeader = true, Text = "PLATFORMS" });
                 foreach (var p in platforms)
-                    _nav.Add(new NavItem { Key = $"p:{p.Id}", Icon = "▸", Text = ShortPlatformName(p), Tip = p.GroupAndName });
+                    _nav.Add(new NavItem { Key = $"p:{p.Id}", Icon = "▸", IconImage = ConsoleIcons.For(p.Id), Text = ShortPlatformName(p), Tip = p.GroupAndName });
             }
             UpdateNavCounts();
             var sel = _nav.FirstOrDefault(n => n.Key == selectKey) ?? _nav[1];
@@ -260,7 +266,7 @@ namespace EverLoader.Views
         }
 
         private void Search_TextChanged(object sender, TextChangedEventArgs e) => RefreshGrid();
-        private void Sort_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (IsInitialized) RefreshGrid(); }
+        private void Sort_SelectionChanged(object sender, SelectionChangedEventArgs e) => RefreshGrid();
         private void Find_Click(object sender, EventArgs e) => tbSearch.Focus();
 
         private void RefreshGrid()
@@ -298,6 +304,8 @@ namespace EverLoader.Views
             var total = _visible.Count;
             var onSd = _visible.Count(c => c.IsChecked);
             lblViewSubtitle.Text = total == 0 ? "" : $"{total} game{(total == 1 ? "" : "s")}" + (onSd > 0 ? $"  ·  {onSd} on MicroSD" : "");
+            UpdateCheckAll();
+            UpdateFetchInfoButton();
 
             var libraryEmpty = !_gamesManager.Games.Any();
             emptyState.IsVisible = total == 0;
@@ -314,14 +322,58 @@ namespace EverLoader.Views
 
         private void Games_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            UpdateFetchInfoButton();
             if (_refreshingGrid) return;
             var card = e.AddedItems.OfType<GameCard>().LastOrDefault() ?? SelectedCards.LastOrDefault();
             if (card == null) { HideDetail(); return; }
             if (card.Game != _game) ShowDetail(card.Game);
         }
 
+        private void UpdateFetchInfoButton()
+        {
+            var n = SelectedCards.Count();
+            btnFetchInfo.IsEnabled = n > 0 && _scrapeCts == null;
+            lblFetchInfo.Text = n > 1 ? $"✨  Fetch Info ({n})" : "✨  Fetch Info";
+            ToolTip.SetTip(btnFetchInfo, n == 0
+                ? "Select games first (⌘A selects all), then fetch their description and artwork"
+                : $"Fetch description, box art and banner for {(n == 1 ? "the selected game" : $"the {n} selected games")} from {ScrapeSource}");
+        }
+
+        private void FetchInfoButton_Click(object sender, RoutedEventArgs e) => AutoScrape_Click(sender, e);
+
+        // ---------- check / select all ----------
+        private void UpdateCheckAll()
+        {
+            if (cbCheckAll == null) return;
+            var total = _visible.Count;
+            var on = _visible.Count(c => c.IsChecked);
+            cbCheckAll.IsVisible = selectLinks.IsVisible = total > 0;
+            cbCheckAll.IsChecked = on == 0 ? false : on == total ? true : (bool?)null;
+            lblCheckAll.Text = on == total && total > 0
+                ? $"All {total} checked for MicroSD"
+                : $"Check all {total} for MicroSD" + (on > 0 ? $" ({on} checked)" : "");
+        }
+
+        private void CheckAll_Click(object sender, RoutedEventArgs e)
+        {
+            // from none or some → check all; from all → uncheck all
+            var check = !_visible.All(c => c.IsChecked);
+            foreach (var c in _visible.ToList()) c.IsChecked = check;
+            OnSdSelectionChanged();
+            if (_currentNav?.Key == nameof(RomFeatureFilter.SelectedForSync)) RefreshGrid();
+        }
+
+        private void SelectAll_Click(object sender, RoutedEventArgs e) => gamesList.SelectAll();
+        private void SelectNone_Click(object sender, RoutedEventArgs e) { gamesList.SelectedItems.Clear(); HideDetail(); }
+
         private async void Games_KeyDown(object sender, KeyEventArgs e)
         {
+            if (e.Key == Key.A && e.KeyModifiers.HasFlag(KeyModifiers.Meta))
+            {
+                e.Handled = true;
+                gamesList.SelectAll();
+                return;
+            }
             if (e.Key == Key.Delete || (e.Key == Key.Back && e.KeyModifiers.HasFlag(KeyModifiers.Meta)))
             {
                 e.Handled = true;
@@ -340,6 +392,7 @@ namespace EverLoader.Views
 
         private void OnSdSelectionChanged()
         {
+            UpdateCheckAll();
             UpdateSelectedCount();
             UpdateNavCounts();
             if (_game != null && _cards.TryGetValue(_game.Id, out var c))
@@ -1121,21 +1174,82 @@ namespace EverLoader.Views
             UpdateSelectedCount();
         }
 
+        private CancellationTokenSource _scrapeCts;
+
         private async void AutoScrape_Click(object sender, EventArgs e)
         {
+            if (_scrapeCts != null) return; // already fetching
             var ids = SelectedCards.Select(c => c.Id).ToList();
             if (ids.Count == 0) return;
             if (!await EnsureScrapeSourceReady()) return;
-            if (_game != null) _game.GameInfoChanged -= Game_GameInfoChanged;
+            await FlushSaves();
+
+            string Snapshot(GameInfo g) => $"{g.romDescription}|{g.Image1080}|{g.ImageBanner}|{g.romGenre}|{g.romReleaseDate}|{(g.Image1080 != null && File.Exists(g.Image1080) ? File.GetLastWriteTimeUtc(g.Image1080).Ticks : 0)}";
+            var before = ids.Select(i => _gamesManager.GetGameById(i)).Where(g => g != null).ToDictionary(g => g.Id, Snapshot);
+
+            // non-blocking: covers fill in as each game's artwork arrives; the grid stays usable
+            _scrapeCts = new CancellationTokenSource();
+            var ct = _scrapeCts.Token;
+            UpdateFetchInfoButton();
+            lblScrapeBar.Text = $"Fetching from {ScrapeSource}…";
+            lblScrapeCount.Text = "";
+            scrapeProgress.IsIndeterminate = true;
+            btnStopScrape.IsEnabled = true;
+            btnStopScrape.Content = "Stop";
+            scrapeBar.IsVisible = true;
+            var progress = new Progress<(string action, int item, int total)>(p =>
+            {
+                lblScrapeBar.Text = p.action;
+                if (p.total > 0)
+                {
+                    scrapeProgress.IsIndeterminate = false;
+                    scrapeProgress.Value = 100.0 * p.item / p.total;
+                    lblScrapeCount.Text = $"{p.item} of {p.total}";
+                }
+            });
+
+            var stopped = false;
             try
             {
-                await RunWithProgress("Fetching game info…", p => Task.Run(() => _gamesManager.EnrichGames(ids, p)));
+                await Task.Run(() => _gamesManager.EnrichGames(ids, progress, ct));
             }
+            catch (OperationCanceledException) { stopped = true; }
             catch (Exception ex) { ShowScrapingError(ex); }
-            if (_game != null) _game.GameInfoChanged += Game_GameInfoChanged;
+            finally
+            {
+                scrapeBar.IsVisible = false;
+                foreach (var c in _cards.Values) c.IsFetching = false;
+                _scrapeCts.Dispose();
+                _scrapeCts = null;
+                UpdateFetchInfoButton();
+            }
+
             foreach (var id in ids) if (_cards.TryGetValue(id, out var c)) { c.Refresh(); c.LoadThumb(); }
-            LoadDetail(full: true);
-            BuildNav();
+            if (_game != null && ids.Contains(_game.Id)) LoadDetail(full: true);
+            UpdateNavCounts();
+            RefreshGrid();
+
+            var games = ids.Select(i => _gamesManager.GetGameById(i)).Where(g => g != null).ToList();
+            var updated = games.Count(g => before.TryGetValue(g.Id, out var b) && b != Snapshot(g));
+            var noArt = games.Count(g => g.Image1080 == null && g.Image == null);
+            var problems = ScrapeSource == ScrapeSources.ScreenScraper ? _gamesManager.LastFetchProblems.Count : 0;
+            ShowToast((stopped ? "Stopped. " : "")
+                + (ids.Count == 1 ? (updated == 1 ? "Updated the game's info" : "No match found for this game") : $"Updated {updated} of {ids.Count} games")
+                + (problems > 0 ? $" · {problems} failed (see scrape.log in the library folder)" : "")
+                + (noArt > 0 && ids.Count > 1 ? $" · {noArt} still without box art (try Find Info)" : ""), 7);
+        }
+
+        private void StopScrape_Click(object sender, RoutedEventArgs e)
+        {
+            _scrapeCts?.Cancel();
+            btnStopScrape.IsEnabled = false;
+            btnStopScrape.Content = "Stopping…";
+        }
+
+        private void OnGameImagesUpdated(GameInfo game)
+        {
+            if (_cards.TryGetValue(game.Id, out var card)) { card.Refresh(); card.LoadThumb(); }
+            if (game == _game) { LoadArtwork(); UpdateHero(); }
         }
 
         private void GamesContextMenu_Opening(object sender, System.ComponentModel.CancelEventArgs e)
@@ -1210,7 +1324,14 @@ namespace EverLoader.Views
             }
         }
 
-        private void SdFlyout_Opening(object sender, EventArgs e)
+        private void SelectSdButton_Click(object sender, RoutedEventArgs e)
+        {
+            var flyout = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedLeft };
+            flyout.ItemsSource = BuildSdMenuItems();
+            flyout.ShowAt(btnSelectSD);
+        }
+
+        private List<Control> BuildSdMenuItems()
         {
             var items = new List<Control>();
             var volumes = SDCardHelper.FindRemovableDrives();
@@ -1238,7 +1359,7 @@ namespace EverLoader.Views
                 eject.Click += async (_, _) => await EjectSd();
                 items.Add(eject);
             }
-            ((MenuFlyout)btnSelectSD.Flyout).ItemsSource = items;
+            return items;
         }
 
         private MenuItem SdMenuItem(string header, string path)

@@ -1,0 +1,4 @@
+Console icons: "Retro game console icons" by KyleBing
+https://github.com/KyleBing/retro-game-console-icons
+Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Changes: resized to 128 px and renamed by platform id for RetroShelf.

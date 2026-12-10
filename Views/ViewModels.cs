@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using EverLoader.Models;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -24,11 +26,37 @@ namespace EverLoader.Views
     }
 
     /// <summary>Sidebar entry: a library filter, a platform, or a section header.</summary>
+    /// <summary>Console icons by KyleBing (CC BY 4.0), one per EverLoader platform id, in Assets/Consoles.</summary>
+    public static class ConsoleIcons
+    {
+        private static readonly Dictionary<int, Bitmap> _cache = new Dictionary<int, Bitmap>();
+
+        public static Bitmap For(int platformId)
+        {
+            if (platformId <= 0) return null;
+            lock (_cache)
+            {
+                if (_cache.TryGetValue(platformId, out var cached)) return cached;
+                Bitmap bmp = null;
+                try
+                {
+                    var uri = new Uri($"avares://RetroShelf/Assets/Consoles/{platformId}.png");
+                    if (AssetLoader.Exists(uri)) { using var s = AssetLoader.Open(uri); bmp = new Bitmap(s); }
+                }
+                catch { /* no icon */ }
+                _cache[platformId] = bmp;
+                return bmp;
+            }
+        }
+    }
+
     public class NavItem : Observable
     {
         private int _count;
         public string Key { get; set; }
         public string Icon { get; set; }
+        public Bitmap IconImage { get; set; }
+        public bool HasIconImage => IconImage != null;
         public string Text { get; set; }
         public string Tip { get; set; }
         public bool IsHeader { get; set; }
@@ -124,10 +152,18 @@ namespace EverLoader.Views
         public Bitmap Thumb { get => _thumb; private set { if (Set(ref _thumb, value)) Raise(nameof(HasThumb)); } }
         public bool HasThumb => _thumb != null;
 
+        public Bitmap PlatformIcon => ConsoleIcons.For(Game.romPlatformId);
+        public bool HasPlatformIcon => PlatformIcon != null;
+
+        private bool _isFetching;
+        /// <summary>True while game info is being fetched for this game (shows the fetching animation).</summary>
+        public bool IsFetching { get => _isFetching; set { _isFetching = value; Raise(nameof(IsFetching)); } }
+
         public void Refresh()
         {
             Raise(nameof(Title)); Raise(nameof(Initials)); Raise(nameof(Subtitle));
             Raise(nameof(PlatformShort)); Raise(nameof(IsChecked)); Raise(nameof(IsNew));
+            Raise(nameof(PlatformIcon)); Raise(nameof(HasPlatformIcon));
         }
 
         /// <summary>Loads (or reloads) the cover thumbnail in the background.</summary>

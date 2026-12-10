@@ -1006,9 +1006,9 @@ namespace EverLoader.Services
             }
         }
 
-        internal async Task EnrichGames(IEnumerable<string> gameIds, IProgress<(string, int, int)> progress)
+        internal async Task EnrichGames(IEnumerable<string> gameIds, IProgress<(string, int, int)> progress, CancellationToken ct = default)
         {
-            await EnrichGames(gameIds.Select(i => GetGameById(i)).Where(g => g != null), progress);
+            await EnrichGames(gameIds.Select(i => GetGameById(i)).Where(g => g != null), progress, ct);
         }
 
         internal string GetCleanedTitle(string title)
@@ -1099,14 +1099,14 @@ namespace EverLoader.Services
         }
 
         /// <summary>Fetches game info and artwork from the source chosen in Settings.</summary>
-        internal async Task EnrichGames(IEnumerable<GameInfo> games, IProgress<(string, int, int)> progress)
+        internal async Task EnrichGames(IEnumerable<GameInfo> games, IProgress<(string, int, int)> progress, CancellationToken ct = default)
         {
             if (_userSettingsManager.UserSettings.ScrapeSource == ScrapeSources.ScreenScraper)
             {
-                if (_screenScraper.IsConfigured) await EnrichGamesFromScreenScraper(games.ToList(), progress);
+                if (_screenScraper.IsConfigured) await EnrichGamesFromScreenScraper(games.ToList(), progress, ct);
                 return;
             }
-            await EnrichGamesFromTgdb(games, progress);
+            await EnrichGamesFromTgdb(games, progress, ct);
         }
 
         #region ScreenScraper
@@ -1174,34 +1174,67 @@ namespace EverLoader.Services
         /// Auto-fetch from ScreenScraper: exact ROM matches are applied (including the title, like EverLoader does for
         /// TheGamesDB checksum matches); otherwise a name search is applied only when it finds a single clear match.
         /// </summary>
-        internal async Task EnrichGamesFromScreenScraper(List<GameInfo> games, IProgress<(string, int, int)> progress)
+        /// <summary>Raised (on a background thread) when fetching starts (true) or ends (false) for a game.</summary>
+        public event Action<GameInfo, bool> FetchingGame;
+
+        /// <summary>Per-game problems from the last auto-fetch (game title → reason).</summary>
+        public List<(string game, string problem)> LastFetchProblems { get; } = new List<(string, string)>();
+
+        internal async Task EnrichGamesFromScreenScraper(List<GameInfo> games, IProgress<(string, int, int)> progress, CancellationToken ct = default)
         {
-            int processed = 0;
-            foreach (var game in games)
+            LastFetchProblems.Clear();
+            var log = new List<string> { $"--- {DateTime.Now:yyyy-MM-dd HH:mm:ss} ScreenScraper auto-fetch, {games.Count} game(s)" };
+            int processed = 0, failed = 0;
+            Exception firstError = null;
+            try
             {
-                progress.Show(("Fetching info from ScreenScraper", ++processed, games.Count));
-                try
+                foreach (var game in games)
                 {
-                    var found = await FindOnScreenScraper(game, GetCleanedTitle(game.romTitle), skipSearchWhenExact: true);
-                    var exact = found.FirstOrDefault(g => g.IsExactRomMatch);
-                    if (exact != null)
+                    ct.ThrowIfCancellationRequested();
+                    progress.Show(($"Fetching {game.romTitle}", ++processed, games.Count));
+                    FetchingGame?.Invoke(game, true);
+                    try
                     {
-                        await ApplyScreenScraperGame(game, exact, setTitle: true, replaceBanner: false);
-                        continue;
+                        var found = await FindOnScreenScraper(game, GetCleanedTitle(game.romTitle), skipSearchWhenExact: true);
+                        var exact = found.FirstOrDefault(g => g.IsExactRomMatch);
+                        if (exact != null)
+                        {
+                            await ApplyScreenScraperGame(game, exact, setTitle: true, replaceBanner: false);
+                            log.Add($"{game.Id}: exact ROM match → {exact.Name} (box art {(exact.BoxArtUrl != null ? "yes" : "no")})");
+                            continue;
+                        }
+                        var compareTitle = GetCompareTitle(game.romTitle);
+                        var byName = found.Where(g => GetCompareTitle(g.Name) == compareTitle).ToList();
+                        if (byName.Count > 0 && byName.All(g => g.SystemId == byName[0].SystemId))
+                        {
+                            await ApplyScreenScraperGame(game, byName[0], setTitle: false, replaceBanner: false);
+                            log.Add($"{game.Id}: name match → {byName[0].Name}");
+                        }
+                        else log.Add($"{game.Id}: no confident match ({found.Count} name result(s))");
                     }
-                    var compareTitle = GetCompareTitle(game.romTitle);
-                    var byName = found.Where(g => GetCompareTitle(g.Name) == compareTitle).ToList();
-                    if (byName.Count > 0 && byName.All(g => g.SystemId == byName[0].SystemId))
-                        await ApplyScreenScraperGame(game, byName[0], setTitle: false, replaceBanner: false);
+                    catch (ScreenScraperException ex) { log.Add($"{game.Id}: STOPPED: {ex.Message}"); throw; } // login / quota problems: stop
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        // network or image problem for this game: note it and carry on with the next
+                        failed++;
+                        firstError ??= ex;
+                        LastFetchProblems.Add((game.romTitle, ex.Message));
+                        log.Add($"{game.Id}: ERROR {ex.GetType().Name}: {ex.Message}");
+                    }
+                    finally { FetchingGame?.Invoke(game, false); }
                 }
-                catch (ScreenScraperException) { throw; } // login / quota problems: stop
-                catch (Exception) { /* network or image problem for this game: carry on with the next */ }
             }
+            finally
+            {
+                try { File.AppendAllLines($"{Constants.APP_ROOT_FOLDER}scrape.log", log); } catch { }
+            }
+            if (failed > 0 && failed == games.Count)
+                throw new ScreenScraperException($"Couldn't fetch info for any of the games. First problem: {firstError?.Message}");
         }
 
         #endregion
 
-        internal async Task EnrichGamesFromTgdb(IEnumerable<GameInfo> games, IProgress<(string, int, int)> progress)
+        internal async Task EnrichGamesFromTgdb(IEnumerable<GameInfo> games, IProgress<(string, int, int)> progress, CancellationToken ct = default)
         {
             var mappedGames = new Dictionary<int, List<GameInfo>>();
             int mappedGamesCount = 0;
@@ -1246,6 +1279,7 @@ namespace EverLoader.Services
                         {
                             foreach (var mappedGame in mappedGames[tgdbGame.Id])
                             {
+                                ct.ThrowIfCancellationRequested();
                                 progress.Show(("Scraping Game info by CRC code", ++processedGames, mappedGamesCount));
                                 //metadata
                                 mappedGame.romDescription = tgdbGame.Overview;
@@ -1293,6 +1327,8 @@ namespace EverLoader.Services
                 var resp = await _tgdbApi.Games.ByGameName(GetCleanedTitle(nonMappedGame.romTitle), 1, tgdbPlatformIds
                     , new[] { GameFieldIncludes.BoxArt },
                     GameFields.Players, GameFields.Publishers, GameFields.Genres, GameFields.Overview, GameFields.Platform);
+
+                ct.ThrowIfCancellationRequested();
 
                 progress.Show(("Scraping Game info by name", ++processedGames, nonMappedGamesCount));
 
@@ -1350,6 +1386,7 @@ namespace EverLoader.Services
                         {
                             foreach (var mappedGame in mappedGames[tgdbImg.Key])
                             {
+                                ct.ThrowIfCancellationRequested();
                                 progress.Show(("Looking for banner images", ++processedGames, mappedGamesCount));
                                 var selectedImg = tgdbImg.Value.OrderBy(i => i.Type == GameImageType.Screenshot ? 0 : 1).FirstOrDefault(); //first screenshot, then titlescreen and fanart
                                 if (selectedImg != null)
@@ -1369,6 +1406,7 @@ namespace EverLoader.Services
             processedGames = 0;
             foreach (var gameInfo in mappedGames.Values.SelectMany(g => g))
             {
+                ct.ThrowIfCancellationRequested();
                 progress.Show(("Updating game database", ++processedGames, mappedGamesCount));
                 await SerializeGame(gameInfo);
             }

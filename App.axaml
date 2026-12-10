@@ -161,6 +161,23 @@
       <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
       <Setter Property="BorderThickness" Value="2"/>
     </Style>
+    <!-- fetching animation -->
+    <Style Selector="Arc.spin">
+      <Style.Animations>
+        <Animation Duration="0:0:0.9" IterationCount="INFINITE">
+          <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0"/></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360"/></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="Border.pulse">
+      <Style.Animations>
+        <Animation Duration="0:0:0.8" IterationCount="INFINITE" PlaybackDirection="Alternate">
+          <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.55"/></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
   </Application.Styles>
 
   <NativeMenu.Menu>

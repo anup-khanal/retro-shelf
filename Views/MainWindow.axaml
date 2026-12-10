@@ -73,11 +73,7 @@
             <StackPanel Spacing="8">
               <DockPanel>
                 <Ellipse x:Name="sdLight" Width="9" Height="9" Fill="{StaticResource Bad}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <Button x:Name="btnSelectSD" DockPanel.Dock="Right" Classes="ghost" Padding="6,2" Content="Change ▾" FontSize="12">
-                  <Button.Flyout>
-                    <MenuFlyout Placement="TopEdgeAlignedLeft" Opening="SdFlyout_Opening"/>
-                  </Button.Flyout>
-                </Button>
+                <Button x:Name="btnSelectSD" DockPanel.Dock="Right" Classes="ghost" Padding="6,2" Content="Change ▾" FontSize="12" Click="SelectSdButton_Click"/>
                 <StackPanel>
                   <TextBlock Text="MICROSD" Classes="section" FontSize="10"/>
                   <TextBlock x:Name="lblSdName" Text="Not connected" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -106,7 +102,10 @@
                 <Panel>
                   <TextBlock IsVisible="{Binding IsHeader}" Text="{Binding Text}" Classes="section" Margin="0,14,0,2" FontSize="10"/>
                   <DockPanel IsVisible="{Binding !IsHeader}">
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" Width="22" Opacity="0.85"/>
+                    <Panel DockPanel.Dock="Left" Width="28">
+                      <Image Source="{Binding IconImage}" IsVisible="{Binding HasIconImage}" Width="22" Height="22" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding Icon}" IsVisible="{Binding !HasIconImage}" Opacity="0.85" VerticalAlignment="Center"/>
+                    </Panel>
                     <Border DockPanel.Dock="Right" Background="#22FFFFFF" CornerRadius="8" Padding="7,0" VerticalAlignment="Center">
                       <TextBlock Text="{Binding Count}" FontSize="11" Classes="muted"/>
                     </Border>
@@ -122,23 +121,55 @@
       <!-- ================= LIBRARY GRID ================= -->
       <DockPanel Grid.Column="1">
         <Border DockPanel.Dock="Top" Padding="28,44,28,14" Background="Transparent" PointerPressed="TitleBar_PointerPressed">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="16,0,0,0">
-              <TextBox x:Name="tbSearch" Width="220" Watermark="🔍  Search games" TextChanged="Search_TextChanged"/>
-              <ComboBox x:Name="cbSort" Width="140" SelectionChanged="Sort_SelectionChanged">
+          <Grid ColumnDefinitions="Auto,*">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" MaxWidth="300">
+              <TextBlock x:Name="lblViewTitle" Text="All Games" FontSize="26" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="lblViewSubtitle" Text="" Classes="muted" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0" LastChildFill="True">
+              <Button DockPanel.Dock="Right" Classes="accent" Padding="14,7" Margin="8,0,0,0" Click="AddGamesButton_Click">
+                <TextBlock Text="＋  Add Games" FontWeight="SemiBold"/>
+              </Button>
+              <Button x:Name="btnFetchInfo" DockPanel.Dock="Right" Padding="12,7" Margin="8,0,0,0" IsEnabled="False" Click="FetchInfoButton_Click"
+                      ToolTip.Tip="Select games first (⌘A selects all), then fetch their description and artwork">
+                <TextBlock x:Name="lblFetchInfo" Text="✨  Fetch Info" FontWeight="SemiBold"/>
+              </Button>
+              <ComboBox x:Name="cbSort" DockPanel.Dock="Right" Width="132" Margin="8,0,0,0" SelectionChanged="Sort_SelectionChanged">
                 <ComboBoxItem>Sort: Title</ComboBoxItem>
                 <ComboBoxItem>Sort: Platform</ComboBoxItem>
                 <ComboBoxItem>Sort: Year</ComboBoxItem>
                 <ComboBoxItem>Sort: Recently added</ComboBoxItem>
               </ComboBox>
-              <Button Classes="accent" Padding="14,7" Click="AddGamesButton_Click">
-                <TextBlock Text="＋  Add Games" FontWeight="SemiBold"/>
-              </Button>
+            </DockPanel>
+          </Grid>
+        </Border>
+        <DockPanel x:Name="toolbarRow" DockPanel.Dock="Top" Margin="28,0,28,10">
+          <TextBox x:Name="tbSearch" DockPanel.Dock="Right" Width="220" Margin="12,0,0,0" Watermark="🔍  Search games" TextChanged="Search_TextChanged"/>
+          <StackPanel x:Name="selectLinks" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <Button Classes="link" Padding="6,2" Click="SelectAll_Click" ToolTip.Tip="Select every game shown (⌘A)">
+              <TextBlock Text="Select all" FontSize="12"/>
+            </Button>
+            <TextBlock Text="·" Classes="muted" VerticalAlignment="Center"/>
+            <Button Classes="link" Padding="6,2" Click="SelectNone_Click">
+              <TextBlock Text="Select none" FontSize="12"/>
+            </Button>
+          </StackPanel>
+          <CheckBox x:Name="cbCheckAll" Click="CheckAll_Click" VerticalAlignment="Center" ToolTip.Tip="Tick or untick every game shown for the MicroSD">
+            <TextBlock x:Name="lblCheckAll" Text="Check all for MicroSD" FontSize="12"/>
+          </CheckBox>
+        </DockPanel>
+        <Border x:Name="scrapeBar" DockPanel.Dock="Top" IsVisible="False" Margin="28,0,28,12" Padding="14,10" CornerRadius="10"
+                Background="{StaticResource CardBg}" BorderBrush="{StaticResource Stroke}" BorderThickness="1">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="0,0,14,0">
+              <Arc Classes="spin" Width="18" Height="18" StartAngle="0" SweepAngle="270" Stroke="{StaticResource Accent}" StrokeThickness="3" StrokeLineCap="Round">
+                <Arc.RenderTransform><RotateTransform/></Arc.RenderTransform>
+              </Arc>
+              <TextBlock x:Name="lblScrapeBar" Text="Fetching game info…" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="320" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-              <TextBlock x:Name="lblViewTitle" Text="All Games" FontSize="26" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
-              <TextBlock x:Name="lblViewSubtitle" Text="" Classes="muted" TextTrimming="CharacterEllipsis"/>
-            </StackPanel>
+            <ProgressBar x:Name="scrapeProgress" Grid.Column="1" Minimum="0" Maximum="100" Height="6" CornerRadius="3" VerticalAlignment="Center"/>
+            <TextBlock x:Name="lblScrapeCount" Grid.Column="2" Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="14,0,12,0"/>
+            <Button x:Name="btnStopScrape" Grid.Column="3" Content="Stop" Padding="12,4" Click="StopScrape_Click"/>
           </Grid>
         </Border>
 
@@ -162,15 +193,28 @@
                           BoxShadow="0 8 24 0 #66000000">
                     <Panel>
                       <StackPanel VerticalAlignment="Center" IsVisible="{Binding !HasThumb}" Margin="12">
-                        <TextBlock Text="{Binding Initials}" FontSize="44" FontWeight="Black" HorizontalAlignment="Center" Foreground="#E6FFFFFF"/>
+                        <Image Source="{Binding PlatformIcon}" IsVisible="{Binding HasPlatformIcon}" Width="92" Height="92" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{Binding Initials}" IsVisible="{Binding !HasPlatformIcon}" FontSize="44" FontWeight="Black" HorizontalAlignment="Center" Foreground="#E6FFFFFF"/>
                         <TextBlock Text="{Binding Title}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" MaxLines="3" Foreground="#CCFFFFFF" Margin="0,6,0,0"/>
                       </StackPanel>
                       <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
                       <ToggleButton Classes="sdbadge" Content="✓" IsChecked="{Binding IsChecked}"
                                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="7"
                                     ToolTip.Tip="Put this game on the MicroSD"/>
-                      <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="7" Padding="7,2" CornerRadius="6" Background="#C00E1014">
-                        <TextBlock Text="{Binding PlatformShort}" FontSize="10" FontWeight="SemiBold" Foreground="White"/>
+                      <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="7" Padding="5,2,7,2" CornerRadius="6" Background="#C00E1014">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <Image Source="{Binding PlatformIcon}" IsVisible="{Binding HasPlatformIcon}" Width="16" Height="16" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding PlatformShort}" FontSize="10" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                        </StackPanel>
+                      </Border>
+                      <Border IsVisible="{Binding IsFetching}" Background="#B30E1014">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                          <Arc Classes="spin" Width="44" Height="44" StartAngle="0" SweepAngle="270" Stroke="{StaticResource Accent}" StrokeThickness="4"
+                               StrokeLineCap="Round" HorizontalAlignment="Center">
+                            <Arc.RenderTransform><RotateTransform/></Arc.RenderTransform>
+                          </Arc>
+                          <Border Classes="pulse"><TextBlock Text="Fetching info…" FontSize="12" FontWeight="SemiBold" Foreground="White"/></Border>
+                        </StackPanel>
                       </Border>
                       <Border IsVisible="{Binding IsNew}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7" Padding="6,1" CornerRadius="6" Background="{StaticResource Accent}">
                         <TextBlock Text="NEW" FontSize="9" FontWeight="Bold" Foreground="White"/>

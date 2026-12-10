@@ -36,6 +36,7 @@
     <EmbeddedResource Include="Assets\special_bash_ra.txt" LogicalName="EverLoader.special_bash_ra.txt" />
     <EmbeddedResource Include="Assets\Folders\**" LogicalName="EverLoader.Folders.%(Filename)%(Extension)" />
     <AvaloniaResource Include="Assets\*.png" />
+    <AvaloniaResource Include="Assets\Consoles\*.png" />
   </ItemGroup>
 
 </Project>

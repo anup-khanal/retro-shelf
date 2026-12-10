@@ -145,7 +145,7 @@ namespace EverLoader.Views
                 TextWrapping = TextWrapping.Wrap,
                 Text = $"RetroShelf for macOS, version {Constants.AppVersion}.\n\n" +
                        "A game library for loading games onto a MicroSD card to play on your Evercade™ with an EverSD cartridge.\n\nBased on the open-source EverLoader (GPL-3.0) by the EverSD team.\n\n" +
-                       "External components used:\n- TheGamesDBApiWrapper by Malte Peters\n- Crc32.NET by force\n- Avalonia UI\n- SkiaSharp\n\n" +
+                       "External components used:\n- TheGamesDBApiWrapper by Malte Peters\n- Crc32.NET by force\n- Avalonia UI\n- SkiaSharp\n- Retro game console icons by KyleBing (github.com/KyleBing/retro-game-console-icons), CC BY 4.0, resized\n\n" +
                        $"Game data folder:\n{Constants.APP_ROOT_FOLDER}"
             });
             panel.Children.Add(new TextBlock { Text = "For news and updates visit", HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) });

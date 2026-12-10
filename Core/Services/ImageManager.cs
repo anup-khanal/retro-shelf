@@ -118,7 +118,11 @@ namespace EverLoader.Services
                         break;
                 }
             }
+            ImagesUpdated?.Invoke(game);
         }
+
+        /// <summary>Raised (on a background thread) after a game's artwork files were written.</summary>
+        public event Action<GameInfo> ImagesUpdated;
 
         private static SKBitmap Decode(byte[] bytes)
         {

@@ -62,3 +62,8 @@ dotnet run                # run from source
 ```
 
 Disclaimer: EverSD, EverLoader and RetroShelf are not affiliated in any way with EVERCADE™. EverSD does not support or condone piracy.
+
+## Credits
+
+- Based on [EverLoader](https://github.com/EverSD-Cart/EverLoader) (GPL-3.0).
+- Console icons: [Retro game console icons](https://github.com/KyleBing/retro-game-console-icons) by KyleBing, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Resized to 128 px for RetroShelf.
