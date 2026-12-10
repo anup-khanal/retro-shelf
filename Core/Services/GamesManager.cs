@@ -1,5 +1,6 @@
 using EverLoader.Models;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -595,6 +596,261 @@ namespace EverLoader.Services
                 }
             }
         }
+
+        #region import from MicroSD
+
+        /// <summary>Result of importing games that were found on a MicroSD card.</summary>
+        public class SdImportResult
+        {
+            public List<GameInfo> Imported { get; } = new List<GameInfo>();
+            /// <summary>card game id → title of the library game with the same ROM</summary>
+            public Dictionary<string, string> AlreadyInLibrary { get; } = new Dictionary<string, string>();
+            /// <summary>card game id → reason</summary>
+            public Dictionary<string, string> Failed { get; } = new Dictionary<string, string>();
+        }
+
+        private class SdGame
+        {
+            public string Id;
+            public string Json;
+            public string RomPath;            // main ROM file on the card
+            public string RomFolder;          // RetroArch: the whole roms/<id> folder (multi-disc)
+            public string RetroArchCore;
+            public string InternalCore;
+            public bool IsMame;
+        }
+
+        // card ids that turned out to be duplicates of library games, so they aren't offered again
+        private readonly HashSet<string> _sdDuplicateIds = new HashSet<string>();
+
+        /// <summary>
+        /// Ids of games on the card that are not in the library and whose ROM can be found on the card.
+        /// </summary>
+        public string[] GetGameIdsOnlyOnSd(string sdDrive)
+        {
+            var sdGamesDir = new DirectoryInfo($"{sdDrive}game");
+            if (!sdGamesDir.Exists) return Array.Empty<string>();
+            return sdGamesDir.EnumerateFiles("*.json")
+                .Where(f => !f.Name.StartsWith("._"))
+                .Select(f => Path.GetFileNameWithoutExtension(f.Name))
+                .Where(id => !_games.ContainsKey(id) && !_sdDuplicateIds.Contains(id))
+                .Where(id => ReadSdGame(sdDrive, id) != null)
+                .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+
+        private SdGame ReadSdGame(string sdDrive, string id)
+        {
+            try
+            {
+                var json = File.ReadAllText($"{sdDrive}game/{id}.json");
+                var info = JsonConvert.DeserializeObject<EvercadeGameInfo>(json);
+                var romFileName = info?.romFileName;
+                if (string.IsNullOrWhiteSpace(romFileName)) return null;
+
+                var sdGame = new SdGame { Id = id, Json = json };
+                var jsonCore = JObject.Parse(json)["romCore"]?.ToString();
+                if (!string.IsNullOrEmpty(jsonCore) && jsonCore != "NULL") sdGame.InternalCore = jsonCore;
+
+                if (romFileName.EndsWith("-"))
+                {
+                    // no auto-launch: the game is started by special/<id>-.sh
+                    var scriptPath = $"{sdDrive}special/{romFileName}.sh";
+                    if (!File.Exists(scriptPath)) return null;
+                    var script = File.ReadAllText(scriptPath);
+
+                    var ra = Regex.Match(script, @"-L\s+""\./cores/([^""]+)""\s+""\.\./roms/([^""]+)""");
+                    var stock = Regex.Match(script, @"blastretro\s+""\$\{SCRIPT_DIR\}/\.\./([^""]+)""\s+""\$\{SCRIPT_DIR\}/\.\./([^""]+)""");
+                    if (ra.Success)
+                    {
+                        sdGame.RetroArchCore = ra.Groups[1].Value;
+                        sdGame.RomPath = $"{sdDrive}roms/{ra.Groups[2].Value}";
+                        var folder = Path.GetDirectoryName(sdGame.RomPath);
+                        if (Path.GetFullPath(folder).TrimEnd('/') != Path.GetFullPath($"{sdDrive}roms").TrimEnd('/')) sdGame.RomFolder = folder;
+                    }
+                    else if (stock.Success)
+                    {
+                        sdGame.InternalCore = Path.GetFileName(stock.Groups[1].Value);
+                        sdGame.RomPath = $"{sdDrive}{stock.Groups[2].Value}";
+                    }
+                    else return null;
+                }
+                else if (romFileName.EndsWith(".cue", StringComparison.OrdinalIgnoreCase)
+                         && File.Exists($"{sdDrive}game/{romFileName}")
+                         && !File.ReadAllText($"{sdDrive}game/{romFileName}").Contains("FILE", StringComparison.OrdinalIgnoreCase))
+                {
+                    // stock arcade emulator: the .cue only holds the name of the ROM in /mame
+                    sdGame.IsMame = true;
+                    sdGame.RomPath = $"{sdDrive}mame/{File.ReadAllText($"{sdDrive}game/{romFileName}").Trim()}";
+                }
+                else
+                {
+                    sdGame.RomPath = $"{sdDrive}game/{romFileName}";
+                }
+
+                return File.Exists(sdGame.RomPath) ? sdGame : null;
+            }
+            catch
+            {
+                return null; // unreadable json or script: not importable
+            }
+        }
+
+        private Platform GuessPlatform(SdGame sdGame, string ext, string romPlatformText)
+        {
+            IEnumerable<Platform> candidates = sdGame.IsMame
+                ? _appSettings.Platforms.Where(p => p.Id == 1)
+                : _appSettings.Platforms.Where(p => p.SupportedExtensions.Contains(ext)
+                    || (sdGame.RetroArchCore != null && p.RetroArchCores.Any(c => c.CoreFileName == sdGame.RetroArchCore)));
+
+            IEnumerable<Platform> Narrow(IEnumerable<Platform> list, Func<Platform, bool> filter)
+            {
+                var narrowed = list.Where(filter).ToList();
+                return narrowed.Any() ? narrowed : list;
+            }
+
+            if (sdGame.RetroArchCore != null)
+                candidates = Narrow(candidates, p => p.RetroArchCores.Any(c => c.CoreFileName == sdGame.RetroArchCore));
+            else if (sdGame.InternalCore != null)
+                candidates = Narrow(candidates, p => p.InternalEmulator?.CoreFileName == sdGame.InternalCore);
+            if (!string.IsNullOrWhiteSpace(romPlatformText))
+                candidates = Narrow(candidates, p => string.Equals(p.Name, romPlatformText, StringComparison.OrdinalIgnoreCase)
+                                                  || string.Equals(p.GroupAndName, romPlatformText, StringComparison.OrdinalIgnoreCase));
+
+            var list = candidates.ToList();
+            return list.Count == 1 ? list[0] : null;
+        }
+
+        /// <summary>
+        /// Copies games from the card into the library: ROM(s), artwork, title, description and button labels,
+        /// the emulator in use and any BIOS files the library is missing. Imported games are marked for the MicroSD.
+        /// </summary>
+        public async Task<SdImportResult> ImportGamesFromSd(string sdDrive, IEnumerable<string> gameIds, IProgress<(string, int, int)> progress)
+        {
+            var result = new SdImportResult();
+            var ids = gameIds.ToList();
+            var needPlatform = new List<GameInfo>();
+            int index = 0;
+
+            foreach (var id in ids)
+            {
+                progress.Show(("Importing from MicroSD", ++index, ids.Count));
+                if (_games.ContainsKey(id)) continue;
+
+                var sdGame = ReadSdGame(sdDrive, id);
+                if (sdGame == null) { result.Failed[id] = "ROM file not found on the card"; continue; }
+
+                var gameDir = $"{APP_GAMES_FOLDER}{id}/";
+                try
+                {
+                    // 1. skip ROMs that are already in the library under another name
+                    (var romCRC32, var romMD5) = HashHelper.CalculateHashcodes(sdGame.RomPath);
+                    var crc32 = uint.Parse(romCRC32, NumberStyles.HexNumber);
+                    if (_gameCRCs.Contains(crc32))
+                    {
+                        var existing = _games.Values.FirstOrDefault(g => g.romCRC32 == romCRC32);
+                        result.AlreadyInLibrary[id] = existing?.romTitle ?? existing?.Id ?? "another game";
+                        _sdDuplicateIds.Add(id);
+                        continue;
+                    }
+
+                    // 2. game info from the card's json
+                    var game = JsonConvert.DeserializeObject<GameInfo>(sdGame.Json);
+                    var romPlatformText = game.romPlatform;
+                    var originalRomFileName = Path.GetFileName(sdGame.RomPath);
+                    var ext = Path.GetExtension(originalRomFileName).ToLowerInvariant();
+                    var platform = GuessPlatform(sdGame, ext, romPlatformText);
+
+                    game.SuppressChangeNotifactions = true;
+                    game.Id = id;
+                    game.romCRC32 = romCRC32;
+                    game.romMD5 = romMD5;
+                    game.OriginalRomFileName = originalRomFileName;
+                    game.romFileName = sdGame.IsMame || platform?.Id == 1 ? originalRomFileName
+                                     : sdGame.RetroArchCore != null ? $"{id}{ext}"
+                                     : originalRomFileName;
+                    game.IsMultiDisc = ext == ".m3u";
+                    game.RetroArchCore = sdGame.RetroArchCore;
+                    game.romPlatformId = platform?.Id ?? 0;
+                    game.romPlatform = platform?.GroupAndName ?? "";
+                    game.IsRecentlyAdded = true;
+                    game.IsSelected = true; // it's on the card, keep it there on the next sync
+
+                    // 3. ROM file(s)
+                    Directory.CreateDirectory($"{gameDir}{SUBFOLDER_IMAGES_SOURCE}");
+                    Directory.CreateDirectory($"{gameDir}{SUBFOLDER_ROM}");
+                    var romFiles = sdGame.RomFolder != null
+                        ? Directory.GetFiles(sdGame.RomFolder).Where(f => !Path.GetFileName(f).StartsWith("."))
+                        : new[] { sdGame.RomPath };
+                    foreach (var f in romFiles)
+                        File.Copy(f, $"{gameDir}{SUBFOLDER_ROM}{Path.GetFileName(f)}", overwrite: true);
+
+                    // 4. artwork (same file names on the card and in the library)
+                    foreach (var imageType in new[] { ImageType.Small, ImageType.Medium, ImageType.Large, ImageType.Banner })
+                    {
+                        var target = GetGameImageInfo(id, imageType).LocalPath;
+                        var sdImage = $"{sdDrive}game/{Path.GetFileName(target)}";
+                        if (!File.Exists(sdImage)) continue;
+                        File.Copy(sdImage, target, overwrite: true);
+                        File.Copy(sdImage, GetSourceImagePath(target), overwrite: true);
+                        switch (imageType)
+                        {
+                            case ImageType.Small: game.Image = target; break;
+                            case ImageType.Medium: game.ImageHD = target; break;
+                            case ImageType.Large: game.Image1080 = target; break;
+                            case ImageType.Banner: game.ImageBanner = target; break;
+                        }
+                    }
+
+                    // 5. BIOS files the library doesn't have yet
+                    if (platform != null) ImportBiosFromSd(sdDrive, platform);
+
+                    game.SuppressChangeNotifactions = false;
+                    if (platform != null) await SerializeGame(game);
+                    else needPlatform.Add(game);
+
+                    _games.Add(id, game);
+                    _gameCRCs.Add(crc32);
+                    result.Imported.Add(game);
+                }
+                catch (Exception ex)
+                {
+                    result.Failed[id] = ex.Message;
+                    if (!_games.ContainsKey(id) && Directory.Exists(gameDir)) Directory.Delete(gameDir, recursive: true);
+                }
+            }
+
+            // games whose system couldn't be worked out: ask, like a normal import does
+            if (needPlatform.Any())
+            {
+                await EnsurePlatform(needPlatform, progress);
+                foreach (var game in needPlatform)
+                {
+                    var platform = GetGamePlatform(game);
+                    if (platform != null) ImportBiosFromSd(sdDrive, platform);
+                }
+            }
+
+            return result;
+        }
+
+        private void ImportBiosFromSd(string sdDrive, Platform platform)
+        {
+            var volumeRoot = SDCardHelper.GetVolumeRoot(sdDrive);
+            foreach (var biosFile in platform.BiosFiles)
+            {
+                var libraryPath = $"{Constants.APP_ROOT_FOLDER}bios/{platform.Alias}/{biosFile.FileName}";
+                if (File.Exists(libraryPath)) continue;
+                var sdPath = new[] { $"{sdDrive}bios/{biosFile.FileName}", $"{volumeRoot}retroarch/system/{biosFile.FileName}" }
+                    .FirstOrDefault(File.Exists);
+                if (sdPath == null) continue;
+                if (biosFile.MD5.Length > 0 && !biosFile.MD5.Contains(HashHelper.CalculateHashcodes(sdPath).Md5, StringComparer.OrdinalIgnoreCase)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(libraryPath));
+                File.Copy(sdPath, libraryPath);
+            }
+        }
+
+        #endregion
 
         public void DeleteObsoleteRomFilesOnSD(GameInfo game, string sdDrive)
         {

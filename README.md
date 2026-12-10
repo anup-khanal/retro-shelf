@@ -12,6 +12,9 @@ It is based on the open-source [EverLoader](https://github.com/EverSD-Cart/EverL
 - **One-click MicroSD toggle** on every cover (or select games and press Space).
 - **MicroSD auto-detection**: inserting an EverSD card selects it automatically. After a sync you're offered **Eject**.
 - Drop ROM files *or whole folders* anywhere on the window. Drop images onto artwork slots.
+- **Import from MicroSD**: when a card has games that aren't in your library (for example ones added by another tool or another computer),
+  RetroShelf offers to import them: ROMs, artwork, game info, emulator choice and BIOS files are copied from the card.
+  You can also use **MicroSD → Import Games from MicroSD** or the button in the MicroSD panel. Nothing on the card changes.
 - macOS details: native menu bar, dark UI, macOS `._` metadata files are cleaned off the card after sync.
 - "Create folder on MicroSD" is reimplemented in C#, so it no longer needs `cmd.exe` or ImageMagick.
 

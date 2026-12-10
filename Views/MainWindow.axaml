@@ -28,6 +28,7 @@
           <NativeMenuItem Header="Choose MicroSD Folder…" Click="ChooseSdFolder_Click"/>
           <NativeMenuItem Header="Sync to MicroSD" Gesture="Cmd+Shift+S" Click="Sync_Click"/>
           <NativeMenuItem Header="Create Folder on MicroSD…" Click="NewSdFolder_Click"/>
+          <NativeMenuItem Header="Import Games from MicroSD" Click="ImportFromSd_Click"/>
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="Settings">
@@ -85,6 +86,10 @@
                 <Button x:Name="btnNewSDFolder" Grid.Column="2" IsEnabled="False" Padding="10,8" Content="＋📁" ToolTip.Tip="Create a games folder on the MicroSD" Click="NewSdFolderButton_Click"/>
               </Grid>
               <TextBlock x:Name="lblNumberOfGamesSelected" Text="0 games marked for MicroSD" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+              <Button x:Name="btnImportFromSD" IsVisible="False" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                      Padding="8,6" Click="ImportFromSdButton_Click" ToolTip.Tip="Copy games that are on the card but not in your library into RetroShelf">
+                <TextBlock x:Name="lblImportFromSD" Text="Import games from card" FontSize="12" Foreground="{StaticResource Accent}"/>
+              </Button>
             </StackPanel>
           </Border>
 

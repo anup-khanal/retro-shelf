@@ -51,6 +51,7 @@ namespace EverLoader.Views
         private NavItem _currentNav;
         private int _bannerOffset;
         private string _lastAutoDetectedSd;
+        private readonly HashSet<string> _sdImportOffered = new HashSet<string>(); // cards already asked about this session
 
         public string SDDrive { get; private set; }
 
@@ -1108,6 +1109,7 @@ namespace EverLoader.Views
             if (!valid)
             {
                 lblSdName.Text = "Not connected";
+                btnImportFromSD.IsVisible = false;
                 return;
             }
 
@@ -1139,7 +1141,110 @@ namespace EverLoader.Views
             catch (Exception ex)
             {
                 ShowToast($"Could not read the MicroSD: {ex.Message}");
+                return;
             }
+
+            await OfferSdImport(userAsked: false);
+        }
+
+        // =====================================================================
+        //  Import games that are on the MicroSD but not in the library
+        // =====================================================================
+        private async void ImportFromSd_Click(object sender, EventArgs e)
+        {
+            if (SDDrive == null)
+            {
+                await Dialogs.Message(this, "Insert your MicroSD card or choose a folder in the MicroSD panel first.", "No MicroSD selected");
+                return;
+            }
+            await OfferSdImport(userAsked: true);
+        }
+
+        private void ImportFromSdButton_Click(object sender, RoutedEventArgs e) => ImportFromSd_Click(sender, e);
+
+        private async Task<string[]> RefreshSdImportButton()
+        {
+            var path = SDDrive;
+            var ids = path == null ? Array.Empty<string>() : await Task.Run(() => _gamesManager.GetGameIdsOnlyOnSd(path));
+            if (path != SDDrive) return Array.Empty<string>(); // card changed meanwhile
+            btnImportFromSD.IsVisible = ids.Length > 0;
+            lblImportFromSD.Text = $"Import {ids.Length} game{(ids.Length == 1 ? "" : "s")} from card";
+            return ids;
+        }
+
+        /// <summary>
+        /// Checks the card for games the library doesn't have. When the card is first seen this session, asks
+        /// whether to import them; when the user asked (menu or button), imports straight away.
+        /// </summary>
+        private async Task OfferSdImport(bool userAsked)
+        {
+            string[] ids;
+            try { ids = await RefreshSdImportButton(); }
+            catch (Exception ex) { ShowToast($"Could not read the MicroSD: {ex.Message}"); return; }
+
+            if (ids.Length == 0)
+            {
+                if (userAsked) ShowToast("Every game on the card is already in your library");
+                return;
+            }
+            var path = SDDrive;
+            if (!userAsked)
+            {
+                if (!_sdImportOffered.Add(path)) return;
+                var name = lblSdName.Text;
+                if (!await Dialogs.Message(this,
+                    $"{ids.Length} game{(ids.Length == 1 ? " on “" + name + "” isn't" : "s on “" + name + "” aren't")} in your library yet.\n\n" +
+                    "Import them to see and manage them here? The ROMs, artwork and game info are copied from the card; nothing on the card changes.",
+                    "Games found on MicroSD", MsgIcon.Question, okText: "Import", cancelText: "Not now")) return;
+            }
+            await ImportFromSd(path, ids);
+        }
+
+        private async Task ImportFromSd(string path, string[] ids)
+        {
+            await FlushSaves();
+            GamesManager.SdImportResult result = null;
+            try
+            {
+                await RunWithProgress("Importing from MicroSD…", async p =>
+                {
+                    result = await Task.Run(() => _gamesManager.ImportGamesFromSd(path, ids, p));
+                });
+            }
+            catch (Exception ex)
+            {
+                await Dialogs.Message(this, $"Import failed: {ex.Message}", "Import problem", MsgIcon.Error);
+            }
+            await RefreshSdImportButton();
+            if (result == null) return;
+
+            if (result.Imported.Any())
+            {
+                foreach (var g in result.Imported) AddCard(g);
+                foreach (var c in _cards.Values) c.Refresh();
+                BuildNav(selectKey: nameof(RomFeatureFilter.RecentlyAdded));
+                OnSdSelectionChanged();
+            }
+
+            var n = result.Imported.Count;
+            var noArt = result.Imported.Count(g => g.Image == null && g.Image1080 == null);
+            var summary = n == 0 ? "No games imported" : $"Imported {n} game{(n == 1 ? "" : "s")} from the card"
+                + (noArt > 0 ? $" · {noArt} without box art (use Find Info or Auto-scrape)" : "");
+
+            if (result.AlreadyInLibrary.Any() || result.Failed.Any())
+            {
+                var lines = new List<string> { summary + "." };
+                if (result.AlreadyInLibrary.Any())
+                    lines.Add($"\nAlready in your library under another name ({result.AlreadyInLibrary.Count}):\n" +
+                        string.Join("\n", result.AlreadyInLibrary.Take(12).Select(kv => $" - {kv.Key} → {kv.Value}")) +
+                        (result.AlreadyInLibrary.Count > 12 ? "\n - …" : ""));
+                if (result.Failed.Any())
+                    lines.Add($"\nCould not import ({result.Failed.Count}):\n" +
+                        string.Join("\n", result.Failed.Take(12).Select(kv => $" - {kv.Key}: {kv.Value}")) +
+                        (result.Failed.Count > 12 ? "\n - …" : ""));
+                await Dialogs.Message(this, string.Join("\n", lines), "Import from MicroSD", result.Failed.Any() ? MsgIcon.Warning : MsgIcon.Info);
+            }
+            else ShowToast(summary, 5);
         }
 
         private async void Sync_Click(object sender, EventArgs e)
@@ -1188,6 +1293,7 @@ namespace EverLoader.Views
                 await Dialogs.Message(this, $"Could not sync to the MicroSD.\n\n{ex.Message}", "Sync failed", MsgIcon.Error);
                 return;
             }
+            await RefreshSdImportButton();
             if (SDDrive.StartsWith("/Volumes/"))
             {
                 if (await Dialogs.Message(this, $"{count} game{(count == 1 ? " is" : "s are")} on your MicroSD. Eject the card now so you can put it in your EverSD cartridge?",
