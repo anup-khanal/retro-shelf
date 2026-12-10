@@ -1,0 +1,445 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:EverLoader.Views"
+        x:Class="EverLoader.Views.MainWindow"
+        Title="RetroShelf"
+        Width="1440" Height="900" MinWidth="1100" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="40"
+        DragDrop.AllowDrop="True">
+
+  <NativeMenu.Menu>
+    <NativeMenu>
+      <NativeMenuItem Header="Library">
+        <NativeMenu>
+          <NativeMenuItem Header="Add Games…" Gesture="Cmd+O" Click="AddGames_Click"/>
+          <NativeMenuItem Header="Find" Gesture="Cmd+F" Click="Find_Click"/>
+          <NativeMenuItemSeparator/>
+          <NativeMenuItem Header="Mark Selected for MicroSD" Gesture="Cmd+K" Click="MarkSelected_Click"/>
+          <NativeMenuItem Header="Auto-scrape Selected" Click="AutoScrape_Click"/>
+          <NativeMenuItem Header="Delete Selected…" Gesture="Cmd+Back" Click="DeleteSelected_Click"/>
+          <NativeMenuItemSeparator/>
+          <NativeMenuItem Header="Show Library Folder in Finder" Click="OpenDataFolder_Click"/>
+        </NativeMenu>
+      </NativeMenuItem>
+      <NativeMenuItem Header="MicroSD">
+        <NativeMenu>
+          <NativeMenuItem Header="Choose MicroSD Folder…" Click="ChooseSdFolder_Click"/>
+          <NativeMenuItem Header="Sync to MicroSD" Gesture="Cmd+Shift+S" Click="Sync_Click"/>
+          <NativeMenuItem Header="Create Folder on MicroSD…" Click="NewSdFolder_Click"/>
+        </NativeMenu>
+      </NativeMenuItem>
+      <NativeMenuItem Header="Settings">
+        <NativeMenu>
+          <NativeMenuItem Header="Compress Artwork (smaller PNGs)" ToggleType="CheckBox" Click="Optimize_Click"/>
+          <NativeMenuItem Header="TheGamesDB API Key…" Click="ApiKey_Click"/>
+        </NativeMenu>
+      </NativeMenuItem>
+      <NativeMenuItem Header="Help">
+        <NativeMenu>
+          <NativeMenuItem Header="Supported Systems" Click="SupportedSystems_Click"/>
+          <NativeMenuItem Header="Check Upstream EverLoader Releases…" Click="CheckUpdates_Click"/>
+          <NativeMenuItem Header="About RetroShelf…" Click="About_Click"/>
+        </NativeMenu>
+      </NativeMenuItem>
+    </NativeMenu>
+  </NativeMenu.Menu>
+
+  <Panel>
+    <Grid ColumnDefinitions="248,*,Auto">
+
+      <!-- ================= SIDEBAR ================= -->
+      <Border Grid.Column="0" Background="{StaticResource SidebarBg}" BorderBrush="{StaticResource Stroke}" BorderThickness="0,0,1,0">
+        <DockPanel Margin="14,44,14,14">
+          <StackPanel DockPanel.Dock="Top" Margin="6,0,0,18" Spacing="2" PointerPressed="TitleBar_PointerPressed" Background="Transparent">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Image Source="avares://RetroShelf/Assets/AppIcon.png" Width="30" Height="30"/>
+              <TextBlock Text="RetroShelf" FontSize="19" FontWeight="Bold" VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBlock Text="Game library for EverSD" Classes="muted" FontSize="11" Margin="38,0,0,0"/>
+          </StackPanel>
+
+          <!-- MicroSD card panel -->
+          <Border DockPanel.Dock="Bottom" Background="{StaticResource CardBg}" CornerRadius="12" Padding="12" BorderBrush="{StaticResource Stroke}" BorderThickness="1">
+            <StackPanel Spacing="8">
+              <DockPanel>
+                <Ellipse x:Name="sdLight" Width="9" Height="9" Fill="{StaticResource Bad}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <Button x:Name="btnSelectSD" DockPanel.Dock="Right" Classes="ghost" Padding="6,2" Content="Change ▾" FontSize="12">
+                  <Button.Flyout>
+                    <MenuFlyout Placement="TopEdgeAlignedLeft" Opening="SdFlyout_Opening"/>
+                  </Button.Flyout>
+                </Button>
+                <StackPanel>
+                  <TextBlock Text="MICROSD" Classes="section" FontSize="10"/>
+                  <TextBlock x:Name="lblSdName" Text="Not connected" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </DockPanel>
+              <TextBlock x:Name="lblSdPath" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" IsVisible="False"/>
+              <TextBox x:Name="tbCartName" Text="My Games" Watermark="Cartridge name" IsEnabled="False" ToolTip.Tip="Name shown on your Evercade for this cartridge"/>
+              <Grid ColumnDefinitions="*,6,Auto">
+                <Button x:Name="btnSyncToSD" Grid.Column="0" Classes="accent" IsEnabled="False" HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center" Padding="8" Click="SyncButton_Click">
+                  <TextBlock x:Name="lblSyncButton" Text="Sync to MicroSD" FontWeight="SemiBold"/>
+                </Button>
+                <Button x:Name="btnNewSDFolder" Grid.Column="2" IsEnabled="False" Padding="10,8" Content="＋📁" ToolTip.Tip="Create a games folder on the MicroSD" Click="NewSdFolderButton_Click"/>
+              </Grid>
+              <TextBlock x:Name="lblNumberOfGamesSelected" Text="0 games marked for MicroSD" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+
+          <ListBox x:Name="navList" SelectionMode="Single" SelectionChanged="Nav_SelectionChanged" Margin="0,0,0,12">
+            <ListBox.DataTemplates>
+              <DataTemplate DataType="local:NavItem">
+                <Panel>
+                  <TextBlock IsVisible="{Binding IsHeader}" Text="{Binding Text}" Classes="section" Margin="0,14,0,2" FontSize="10"/>
+                  <DockPanel IsVisible="{Binding !IsHeader}">
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" Width="22" Opacity="0.85"/>
+                    <Border DockPanel.Dock="Right" Background="#22FFFFFF" CornerRadius="8" Padding="7,0" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Count}" FontSize="11" Classes="muted"/>
+                    </Border>
+                    <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}"/>
+                  </DockPanel>
+                </Panel>
+              </DataTemplate>
+            </ListBox.DataTemplates>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <!-- ================= LIBRARY GRID ================= -->
+      <DockPanel Grid.Column="1">
+        <Border DockPanel.Dock="Top" Padding="28,44,28,14" Background="Transparent" PointerPressed="TitleBar_PointerPressed">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="16,0,0,0">
+              <TextBox x:Name="tbSearch" Width="220" Watermark="🔍  Search games" TextChanged="Search_TextChanged"/>
+              <ComboBox x:Name="cbSort" Width="140" SelectionChanged="Sort_SelectionChanged">
+                <ComboBoxItem>Sort: Title</ComboBoxItem>
+                <ComboBoxItem>Sort: Platform</ComboBoxItem>
+                <ComboBoxItem>Sort: Year</ComboBoxItem>
+                <ComboBoxItem>Sort: Recently added</ComboBoxItem>
+              </ComboBox>
+              <Button Classes="accent" Padding="14,7" Click="AddGamesButton_Click">
+                <TextBlock Text="＋  Add Games" FontWeight="SemiBold"/>
+              </Button>
+            </StackPanel>
+            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+              <TextBlock x:Name="lblViewTitle" Text="All Games" FontSize="26" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="lblViewSubtitle" Text="" Classes="muted" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <Panel>
+          <ListBox x:Name="gamesList" SelectionMode="Multiple" Padding="20,0,20,20"
+                   SelectionChanged="Games_SelectionChanged" KeyDown="Games_KeyDown"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal"/>
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ContextMenu>
+              <ContextMenu x:Name="gamesContextMenu" Opening="GamesContextMenu_Opening"/>
+            </ListBox.ContextMenu>
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="local:GameCard">
+                <StackPanel Width="164">
+                  <Border Classes="cover" Width="164" Height="230" CornerRadius="10" ClipToBounds="True"
+                          BorderThickness="2" BorderBrush="Transparent" Background="{Binding PlaceholderBrush}"
+                          BoxShadow="0 8 24 0 #66000000">
+                    <Panel>
+                      <StackPanel VerticalAlignment="Center" IsVisible="{Binding !HasThumb}" Margin="12">
+                        <TextBlock Text="{Binding Initials}" FontSize="44" FontWeight="Black" HorizontalAlignment="Center" Foreground="#E6FFFFFF"/>
+                        <TextBlock Text="{Binding Title}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" MaxLines="3" Foreground="#CCFFFFFF" Margin="0,6,0,0"/>
+                      </StackPanel>
+                      <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
+                      <ToggleButton Classes="sdbadge" Content="✓" IsChecked="{Binding IsChecked}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="7"
+                                    ToolTip.Tip="Put this game on the MicroSD"/>
+                      <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="7" Padding="7,2" CornerRadius="6" Background="#C00E1014">
+                        <TextBlock Text="{Binding PlatformShort}" FontSize="10" FontWeight="SemiBold" Foreground="White"/>
+                      </Border>
+                      <Border IsVisible="{Binding IsNew}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7" Padding="6,1" CornerRadius="6" Background="{StaticResource Accent}">
+                        <TextBlock Text="NEW" FontSize="9" FontWeight="Bold" Foreground="White"/>
+                      </Border>
+                    </Panel>
+                  </Border>
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="2,9,2,0" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}"/>
+                  <TextBlock Text="{Binding Subtitle}" FontSize="11" Classes="muted" Margin="2,1,2,0" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <!-- empty state -->
+          <StackPanel x:Name="emptyState" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="420">
+            <TextBlock Text="🕹️" FontSize="64" HorizontalAlignment="Center"/>
+            <TextBlock x:Name="lblEmptyTitle" Text="Your shelf is empty" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center"/>
+            <TextBlock x:Name="lblEmptyText" Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
+                       Text="Drop ROM files anywhere on this window, or click Add Games. Box art, descriptions and banners are fetched automatically."/>
+            <Button x:Name="btnEmptyAdd" Classes="accent" HorizontalAlignment="Center" Padding="16,8" Margin="0,8,0,0" Click="AddGamesButton_Click">
+              <TextBlock Text="＋  Add Games" FontWeight="SemiBold"/>
+            </Button>
+          </StackPanel>
+
+          <!-- drop hint -->
+          <Border x:Name="dropHint" IsVisible="False" Margin="20" CornerRadius="18" BorderThickness="2" BorderBrush="{StaticResource Accent}" Background="#228B6CFF" IsHitTestVisible="False">
+            <TextBlock Text="Drop to add games" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </Panel>
+      </DockPanel>
+
+      <!-- ================= DETAIL DRAWER ================= -->
+      <Border x:Name="detailPane" Grid.Column="2" Width="470" IsVisible="False" Background="{StaticResource PanelBg}"
+              BorderBrush="{StaticResource Stroke}" BorderThickness="1,0,0,0">
+        <DockPanel>
+          <!-- hero -->
+          <Panel DockPanel.Dock="Top" Height="236">
+            <Border x:Name="heroBg" Opacity="0.55"/>
+            <Image x:Name="heroBanner" Stretch="UniformToFill"/>
+            <Border>
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                  <GradientStop Offset="0" Color="#660E1014"/>
+                  <GradientStop Offset="0.55" Color="#99171A21"/>
+                  <GradientStop Offset="1" Color="#FF171A21"/>
+                </LinearGradientBrush>
+              </Border.Background>
+            </Border>
+            <Button Classes="round" Content="✕" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,44,12,0" Click="CloseDetail_Click" ToolTip.Tip="Close"/>
+            <DockPanel VerticalAlignment="Bottom" Margin="20,0,20,14">
+              <Border x:Name="heroCoverBorder" Width="92" Height="128" CornerRadius="8" ClipToBounds="True" BoxShadow="0 6 18 0 #AA000000"
+                      Background="{StaticResource CardBg}" Margin="0,0,16,0" DragDrop.AllowDrop="True" Tag="Large" Cursor="Hand">
+                <Panel>
+                  <TextBlock x:Name="heroInitials" FontSize="30" FontWeight="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <Image x:Name="heroCover" Stretch="UniformToFill"/>
+                </Panel>
+              </Border>
+              <StackPanel VerticalAlignment="Bottom" Spacing="6">
+                <TextBlock x:Name="heroTitle" FontSize="21" FontWeight="Bold" TextWrapping="Wrap" MaxLines="3"/>
+                <WrapPanel>
+                  <Border Background="{StaticResource AccentSoft}" CornerRadius="6" Padding="8,2" Margin="0,0,6,4">
+                    <TextBlock x:Name="heroPlatform" FontSize="11" FontWeight="SemiBold"/>
+                  </Border>
+                  <Border x:Name="heroYearChip" Background="#22FFFFFF" CornerRadius="6" Padding="8,2" Margin="0,0,6,4">
+                    <TextBlock x:Name="heroYear" FontSize="11"/>
+                  </Border>
+                  <Border x:Name="heroMultiDisc" Background="#22FFFFFF" CornerRadius="6" Padding="8,2" Margin="0,0,6,4" IsVisible="False">
+                    <TextBlock Text="multi-disc" FontSize="11"/>
+                  </Border>
+                </WrapPanel>
+                <ToggleButton x:Name="heroSdToggle" Padding="10,4" CornerRadius="8" IsCheckedChanged="HeroSdToggle_Changed">
+                  <TextBlock x:Name="heroSdToggleText" Text="＋ Add to MicroSD" FontSize="12" FontWeight="SemiBold"/>
+                </ToggleButton>
+              </StackPanel>
+            </DockPanel>
+          </Panel>
+
+          <TabControl x:Name="detailTabs" Padding="20,4,20,20">
+            <!-- DETAILS -->
+            <TabItem Header="Details">
+              <ScrollViewer>
+                <StackPanel Margin="0,0,6,0">
+                  <TextBlock Text="TITLE" Classes="label"/>
+                  <TextBox x:Name="tbTitle"/>
+                  <TextBlock Text="PLATFORM" Classes="label"/>
+                  <ComboBox x:Name="cbPlatform" HorizontalAlignment="Stretch" MaxDropDownHeight="500" SelectionChanged="Platform_SelectionChanged">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Text}" FontWeight="{Binding Weight}" Opacity="{Binding Opacity}" Margin="{Binding Indent}"/>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <Grid ColumnDefinitions="*,10,*,10,80">
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="GENRE" Classes="label"/>
+                      <AutoCompleteBox x:Name="cbGenre" FilterMode="StartsWith" MinimumPrefixLength="0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="RELEASED (YYYY-MM-DD)" Classes="label"/>
+                      <TextBox x:Name="tbReleaseDate"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Text="PLAYERS" Classes="label"/>
+                      <ComboBox x:Name="cbMaxPlayers" HorizontalAlignment="Stretch"/>
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Text="DESCRIPTION" Classes="label"/>
+                  <TextBox x:Name="tbDescription" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="170" MaxHeight="320"/>
+                  <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,14,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock Text="ID" Classes="muted" FontSize="11"/>
+                      <SelectableTextBlock x:Name="lblGameId" FontSize="11"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock Text="CRC" Classes="muted" FontSize="11"/>
+                      <SelectableTextBlock x:Name="lblGameCRC" FontSize="11"/>
+                    </StackPanel>
+                    <SelectableTextBlock x:Name="lblRomFile" FontSize="11" Classes="muted" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+
+            <!-- ARTWORK -->
+            <TabItem Header="Artwork">
+              <ScrollViewer>
+                <StackPanel Margin="0,0,6,0">
+                  <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"
+                             Text="Click a slot to pick an image, or drop an image file onto it. Dropping on the large cover also fills the empty smaller sizes."/>
+                  <TextBlock Text="BANNER" Classes="label"/>
+                  <Panel Height="122">
+                    <Border x:Name="pbBanner" Classes="drop" Tag="Banner" DragDrop.AllowDrop="True">
+                      <Panel>
+                        <TextBlock x:Name="bannerEmpty" Text="No banner — drop a screenshot here" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Image x:Name="imgBanner" Stretch="UniformToFill"/>
+                      </Panel>
+                    </Border>
+                    <Button x:Name="llBannerPrev" Classes="round" Content="‹" FontSize="18" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6" IsVisible="False" Click="BannerNextPrev_Click" ToolTip.Tip="Previous scraped banner"/>
+                    <Button x:Name="llBannerNext" Classes="round" Content="›" FontSize="18" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="6" IsVisible="False" Click="BannerNextPrev_Click" ToolTip.Tip="Next scraped banner"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Spacing="4">
+                      <Button x:Name="llBannerUp" Classes="pill" Content="▲" IsEnabled="False" Click="BannerUpDown_Click" ToolTip.Tip="Move crop up"/>
+                      <Button x:Name="llBannerDown" Classes="pill" Content="▼" IsEnabled="False" Click="BannerUpDown_Click" ToolTip.Tip="Move crop down"/>
+                      <Button x:Name="btnClearBanner" Classes="pill" Content="Remove" Tag="Banner" IsEnabled="False" Click="ClearImage_Click"/>
+                    </StackPanel>
+                  </Panel>
+
+                  <TextBlock Text="BOX ART" Classes="label"/>
+                  <Grid ColumnDefinitions="Auto,12,Auto,12,Auto">
+                    <StackPanel Grid.Column="0" Spacing="4">
+                      <Panel Width="170" Height="239">
+                        <Border x:Name="pbBoxArtLarge" Classes="drop" Tag="Large" DragDrop.AllowDrop="True">
+                          <Panel>
+                            <TextBlock Text="Large" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Image x:Name="imgLarge" Stretch="Uniform"/>
+                          </Panel>
+                        </Border>
+                        <Button x:Name="btnClearLarge" Classes="pill" Content="✕" Tag="Large" IsEnabled="False" Click="ClearImage_Click" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="5"/>
+                      </Panel>
+                      <TextBlock Text="Large · 474×666" Classes="muted" FontSize="10" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Bottom">
+                      <Panel Width="110" Height="152">
+                        <Border x:Name="pbBoxArtMedium" Classes="drop" Tag="Medium" DragDrop.AllowDrop="True">
+                          <Panel>
+                            <TextBlock Text="Medium" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Image x:Name="imgMedium" Stretch="Uniform"/>
+                          </Panel>
+                        </Border>
+                        <Button x:Name="btnClearMedium" Classes="pill" Content="✕" Tag="Medium" IsEnabled="False" Click="ClearImage_Click" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4"/>
+                      </Panel>
+                      <TextBlock Text="Medium · 260×358" Classes="muted" FontSize="10" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Spacing="4" VerticalAlignment="Bottom">
+                      <Panel Width="80" Height="112">
+                        <Border x:Name="pbBoxArtSmall" Classes="drop" Tag="Small" DragDrop.AllowDrop="True">
+                          <Panel>
+                            <TextBlock Text="Small" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Image x:Name="imgSmall" Stretch="Uniform"/>
+                          </Panel>
+                        </Border>
+                        <Button x:Name="btnClearSmall" Classes="pill" Content="✕" Tag="Small" IsEnabled="False" Click="ClearImage_Click" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="3"/>
+                      </Panel>
+                      <TextBlock Text="Small · 112×157" Classes="muted" FontSize="10" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+
+            <!-- SCRAPE -->
+            <TabItem Header="Find Info">
+              <DockPanel>
+                <TextBlock x:Name="lblScrapeFilter" DockPanel.Dock="Top" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,8"/>
+                <DockPanel DockPanel.Dock="Top">
+                  <Button x:Name="btnScrape" DockPanel.Dock="Right" Classes="accent" Content="Search" Margin="8,0,0,0" Click="Scrape_Click"/>
+                  <TextBox x:Name="tbScrapeName" Watermark="Game title" KeyDown="ScrapeName_KeyDown"/>
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"
+                           Text="Picking a result replaces the description, box art and banner. Info comes from TheGamesDB.net."/>
+                <ListBox x:Name="lbScrapeResults" Margin="0,10,0,0" SelectionChanged="ScrapeResults_SelectionChanged" Background="Transparent">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding GameName}" TextWrapping="Wrap" Margin="0,2"/>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+            </TabItem>
+
+            <!-- EMULATOR + CONTROLS -->
+            <TabItem Header="Emulator">
+              <ScrollViewer>
+                <StackPanel Margin="0,0,6,0">
+                  <TextBlock Text="EMULATOR" Classes="label"/>
+                  <Border Background="{StaticResource CardBg}" CornerRadius="10" Padding="12">
+                    <StackPanel Spacing="6">
+                      <RadioButton x:Name="rbInternalCore" GroupName="core" Content="Built-in Evercade emulator" IsCheckedChanged="CoreRadio_Changed"/>
+                      <RadioButton x:Name="rbRetroArchCore" GroupName="core" Content="RetroArch core" IsCheckedChanged="CoreRadio_Changed"/>
+                      <ComboBox x:Name="cbRetroArchCore" HorizontalAlignment="Stretch" IsEnabled="False" Margin="28,0,0,0" SelectionChanged="RetroArchCore_SelectionChanged">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate>
+                            <TextBlock Text="{Binding Text}"/>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <Button x:Name="lblMissingBiosFiles" Classes="link" IsVisible="False" Margin="0,6,0,0" Click="MissingBios_Click">
+                        <TextBlock x:Name="lblMissingBiosText" Text="Upload missing BIOS files" FontWeight="SemiBold" TextDecorations="Underline"/>
+                      </Button>
+                    </StackPanel>
+                  </Border>
+
+                  <TextBlock Text="BUTTON LABELS SHOWN ON THE EVERCADE" Classes="label"/>
+                  <Grid x:Name="mappingGrid" ColumnDefinitions="52,*,14,52,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="A" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBox   Grid.Row="0" Grid.Column="1" x:Name="tbMappingA" Tag="a"/>
+                    <TextBlock Grid.Row="0" Grid.Column="3" Text="L1" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBox   Grid.Row="0" Grid.Column="4" x:Name="tbMappingL1" Tag="l1"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="B" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBox   Grid.Row="1" Grid.Column="1" x:Name="tbMappingB" Tag="b"/>
+                    <TextBlock Grid.Row="1" Grid.Column="3" Text="L2" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBox   Grid.Row="1" Grid.Column="4" x:Name="tbMappingL2" Tag="l2"/>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="X" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBox   Grid.Row="2" Grid.Column="1" x:Name="tbMappingX" Tag="x"/>
+                    <TextBlock Grid.Row="2" Grid.Column="3" Text="R1" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBox   Grid.Row="2" Grid.Column="4" x:Name="tbMappingR1" Tag="r1"/>
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Y" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBox   Grid.Row="3" Grid.Column="1" x:Name="tbMappingY" Tag="y"/>
+                    <TextBlock Grid.Row="3" Grid.Column="3" Text="R2" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBox   Grid.Row="3" Grid.Column="4" x:Name="tbMappingR2" Tag="r2"/>
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="SELECT" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
+                    <TextBox   Grid.Row="4" Grid.Column="1" x:Name="tbMappingSELECT" Tag="select"/>
+                    <TextBlock Grid.Row="4" Grid.Column="3" Text="START" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
+                    <TextBox   Grid.Row="4" Grid.Column="4" x:Name="tbMappingSTART" Tag="start"/>
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="D-PAD" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
+                    <TextBox   Grid.Row="5" Grid.Column="1" x:Name="tbMappingDPAD" Tag="dpad"/>
+                  </Grid>
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+          </TabControl>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- toast -->
+    <Border x:Name="toast" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28"
+            Padding="18,10" CornerRadius="12" Background="#F01D212A" BorderBrush="{StaticResource Stroke}" BorderThickness="1"
+            BoxShadow="0 10 30 0 #88000000">
+      <TextBlock x:Name="toastText" FontWeight="SemiBold"/>
+    </Border>
+
+    <!-- progress overlay -->
+    <Border x:Name="progressOverlay" IsVisible="False" Background="#B00E1014">
+      <Border Width="440" Padding="26" CornerRadius="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Background="{StaticResource PanelBg}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" BoxShadow="0 20 50 0 #AA000000">
+        <StackPanel Spacing="14">
+          <TextBlock x:Name="lblProgress" Text="Preparing…" FontWeight="SemiBold" FontSize="15"/>
+          <ProgressBar x:Name="progressBar" Minimum="0" Maximum="100" Height="6" CornerRadius="3"/>
+          <TextBlock x:Name="lblProgressCount" Classes="muted" FontSize="11"/>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Panel>
+</Window>

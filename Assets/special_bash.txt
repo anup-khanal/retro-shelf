@@ -1,0 +1,5 @@
+#!/bin/bash -x
+
+SCRIPT_DIR=$(dirname "$BASH_SOURCE")
+
+/usr/bin/blastretro "${SCRIPT_DIR}/../{CORE_FILENAME}" "${SCRIPT_DIR}/../game/{ROM_FILENAME}"

@@ -1,0 +1,171 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="EverLoader.App"
+             Name="RetroShelf"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <Color x:Key="SystemAccentColor">#8B6CFF</Color>
+    <Color x:Key="SystemAccentColorLight1">#9D83FF</Color>
+    <Color x:Key="SystemAccentColorLight2">#B09BFF</Color>
+    <Color x:Key="SystemAccentColorLight3">#C5B5FF</Color>
+    <Color x:Key="SystemAccentColorDark1">#7656F0</Color>
+    <Color x:Key="SystemAccentColorDark2">#6143D6</Color>
+    <Color x:Key="SystemAccentColorDark3">#4C31B8</Color>
+    <SolidColorBrush x:Key="AppBg" Color="#0E1014"/>
+    <SolidColorBrush x:Key="SidebarBg" Color="#14171D"/>
+    <SolidColorBrush x:Key="PanelBg" Color="#171A21"/>
+    <SolidColorBrush x:Key="CardBg" Color="#1D212A"/>
+    <SolidColorBrush x:Key="Stroke" Color="#262B35"/>
+    <SolidColorBrush x:Key="Muted" Color="#8A93A6"/>
+    <SolidColorBrush x:Key="Accent" Color="#8B6CFF"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#2A8B6CFF"/>
+    <SolidColorBrush x:Key="Good" Color="#3DDC97"/>
+    <SolidColorBrush x:Key="Bad" Color="#FF5D73"/>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{StaticResource AppBg}"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+
+    <!-- small caption above inputs -->
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="Margin" Value="0,10,0,4"/>
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="LetterSpacing" Value="1"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    </Style>
+
+    <Style Selector="TextBox, ComboBox, AutoCompleteBox">
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.pill">
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="10,3"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Background" Value="#CC0E1014"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.round">
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Background" Value="#B30E1014"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+
+    <!-- "on SD" toggle badge on each cover -->
+    <Style Selector="ToggleButton.sdbadge">
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Background" Value="#990E1014"/>
+      <Setter Property="Foreground" Value="#80FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#60FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1.5"/>
+    </Style>
+    <Style Selector="ToggleButton.sdbadge:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Accent}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="ToggleButton.sdbadge:pointerover /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="White"/>
+    </Style>
+
+    <!-- cover grid items -->
+    <Style Selector="ListBox#gamesList">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBox#gamesList ListBoxItem">
+      <Setter Property="Padding" Value="8"/>
+      <Setter Property="Margin" Value="4"/>
+      <Setter Property="CornerRadius" Value="14"/>
+    </Style>
+    <Style Selector="ListBox#gamesList ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#14FFFFFF"/>
+    </Style>
+    <Style Selector="ListBox#gamesList ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentSoft}"/>
+    </Style>
+    <Style Selector="ListBox#gamesList ListBoxItem:selected Border.cover">
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+    </Style>
+
+    <!-- sidebar navigation -->
+    <Style Selector="ListBox#navList">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBox#navList ListBoxItem">
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="MinHeight" Value="0"/>
+    </Style>
+    <Style Selector="ListBox#navList ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentSoft}"/>
+    </Style>
+
+    <Style Selector="TabControl#detailTabs TabItem">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="MinHeight" Value="34"/>
+      <Setter Property="Padding" Value="10,0"/>
+    </Style>
+
+    <!-- artwork drop zones -->
+    <Style Selector="Border.drop">
+      <Setter Property="Background" Value="{StaticResource CardBg}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Stroke}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="ClipToBounds" Value="True"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Border.drop:pointerover">
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+    </Style>
+    <Style Selector="Border.drop.dragover">
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+  </Application.Styles>
+
+  <NativeMenu.Menu>
+    <NativeMenu>
+      <NativeMenuItem Header="About RetroShelf" Click="About_Click"/>
+    </NativeMenu>
+  </NativeMenu.Menu>
+</Application>

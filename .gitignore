@@ -1,0 +1,8 @@
+bin/
+obj/
+dist/
+*.user
+.DS_Store
+._*
+# TheGamesDB API key - never commit
+secrets.json
