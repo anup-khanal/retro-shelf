@@ -157,8 +157,98 @@ namespace EverLoader.Services
                 canvas.DrawBitmap(crisp, SKRect.Create(0, 0, crisp.Width, crisp.Height), destRect, paint);
                 return bmp;
             }
-            canvas.DrawBitmap(source, srcRect, destRect, paint);
+            // Sharp resize (Lanczos-3), close to EverLoader's high-quality bicubic. Skia's smooth filter is
+            // noticeably softer, which shows on the Evercade's small box art.
+            int dx = (int)Math.Round(destRect.Left), dy = (int)Math.Round(destRect.Top);
+            int dw = Math.Max(1, (int)Math.Round(destRect.Width)), dh = Math.Max(1, (int)Math.Round(destRect.Height));
+            using (var sharp = Lanczos(source, srcRect, dw, dh))
+                canvas.DrawBitmap(sharp, dx, dy);
             return bmp;
+        }
+
+        private static double LanczosKernel(double x)
+        {
+            x = Math.Abs(x);
+            if (x < 1e-9) return 1;
+            if (x >= 3) return 0;
+            var px = Math.PI * x;
+            return 3 * Math.Sin(px) * Math.Sin(px / 3) / (px * px);
+        }
+
+        /// <summary>Weights for one output pixel along one axis: (first source index, weights).</summary>
+        private static (int start, double[] w)[] LanczosWeights(int srcStart, int srcLen, int dstLen)
+        {
+            var scale = (double)srcLen / dstLen;
+            var filterScale = Math.Max(scale, 1.0);
+            var support = 3 * filterScale;
+            var result = new (int, double[])[dstLen];
+            for (int i = 0; i < dstLen; i++)
+            {
+                var center = (i + 0.5) * scale - 0.5;
+                int first = (int)Math.Floor(center - support) + 1, last = (int)Math.Floor(center + support);
+                first = Math.Max(first, 0); last = Math.Min(last, srcLen - 1);
+                var w = new double[last - first + 1];
+                double sum = 0;
+                for (int j = first; j <= last; j++) { w[j - first] = LanczosKernel((j - center) / filterScale); sum += w[j - first]; }
+                if (Math.Abs(sum) > 1e-12) for (int j = 0; j < w.Length; j++) w[j] /= sum;
+                result[i] = (srcStart + first, w);
+            }
+            return result;
+        }
+
+        /// <summary>Resizes srcRect of source to width x height with a Lanczos-3 filter (premultiplied RGBA).</summary>
+        private static SKBitmap Lanczos(SKBitmap source, SKRectI srcRect, int width, int height)
+        {
+            var src = source.GetPixelSpan();
+            int stride = source.RowBytes, sw = srcRect.Width, sh = srcRect.Height;
+            var wx = LanczosWeights(srcRect.Left, sw, width);
+            var wy = LanczosWeights(srcRect.Top, sh, height);
+
+            // horizontal pass: source rows of the rect → width columns
+            var tmp = new double[width * sh * 4];
+            for (int y = 0; y < sh; y++)
+            {
+                int row = (srcRect.Top + y) * stride;
+                for (int x = 0; x < width; x++)
+                {
+                    var (start, w) = wx[x];
+                    double r = 0, g = 0, b = 0, a = 0;
+                    for (int k = 0; k < w.Length; k++)
+                    {
+                        int o = row + (start + k) * 4;
+                        r += src[o] * w[k]; g += src[o + 1] * w[k]; b += src[o + 2] * w[k]; a += src[o + 3] * w[k];
+                    }
+                    int t = (y * width + x) * 4;
+                    tmp[t] = r; tmp[t + 1] = g; tmp[t + 2] = b; tmp[t + 3] = a;
+                }
+            }
+
+            // vertical pass
+            var dst = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+            var outPx = new byte[width * height * 4];
+            for (int y = 0; y < height; y++)
+            {
+                var (start, w) = wy[y];
+                int first = start - srcRect.Top;
+                for (int x = 0; x < width; x++)
+                {
+                    double r = 0, g = 0, b = 0, a = 0;
+                    for (int k = 0; k < w.Length; k++)
+                    {
+                        int t = ((first + k) * width + x) * 4;
+                        r += tmp[t] * w[k]; g += tmp[t + 1] * w[k]; b += tmp[t + 2] * w[k]; a += tmp[t + 3] * w[k];
+                    }
+                    var A = Math.Clamp(Math.Round(a), 0, 255);
+                    int o = (y * width + x) * 4;
+                    // premultiplied: colour can't exceed alpha
+                    outPx[o] = (byte)Math.Clamp(Math.Round(r), 0, A);
+                    outPx[o + 1] = (byte)Math.Clamp(Math.Round(g), 0, A);
+                    outPx[o + 2] = (byte)Math.Clamp(Math.Round(b), 0, A);
+                    outPx[o + 3] = (byte)A;
+                }
+            }
+            System.Runtime.InteropServices.Marshal.Copy(outPx, 0, dst.GetPixels(), outPx.Length);
+            return dst;
         }
 
         /// <summary>Width of the original image a game's banner was made from (0 if unknown).</summary>
