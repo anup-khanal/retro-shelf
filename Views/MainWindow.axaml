@@ -34,7 +34,14 @@
       <NativeMenuItem Header="Settings">
         <NativeMenu>
           <NativeMenuItem Header="Compress Artwork (smaller PNGs)" ToggleType="CheckBox" Click="Optimize_Click"/>
+          <NativeMenuItem Header="Game Info Source">
+            <NativeMenu>
+              <NativeMenuItem Header="TheGamesDB" ToggleType="Radio" Click="SourceTgdb_Click"/>
+              <NativeMenuItem Header="ScreenScraper" ToggleType="Radio" Click="SourceScreenScraper_Click"/>
+            </NativeMenu>
+          </NativeMenuItem>
           <NativeMenuItem Header="TheGamesDB API Key…" Click="ApiKey_Click"/>
+          <NativeMenuItem Header="ScreenScraper Account…" Click="ScreenScraperAccount_Click"/>
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="Help">
@@ -356,12 +363,19 @@
             <!-- SCRAPE -->
             <TabItem Header="Find Info">
               <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,8,0,0">
+                  <TextBlock Text="Source" Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <ComboBox x:Name="cbScrapeSource" SelectionChanged="ScrapeSource_SelectionChanged" MinWidth="150">
+                    <ComboBoxItem Content="TheGamesDB"/>
+                    <ComboBoxItem Content="ScreenScraper"/>
+                  </ComboBox>
+                </DockPanel>
                 <TextBlock x:Name="lblScrapeFilter" DockPanel.Dock="Top" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,8"/>
                 <DockPanel DockPanel.Dock="Top">
                   <Button x:Name="btnScrape" DockPanel.Dock="Right" Classes="accent" Content="Search" Margin="8,0,0,0" Click="Scrape_Click"/>
                   <TextBox x:Name="tbScrapeName" Watermark="Game title" KeyDown="ScrapeName_KeyDown"/>
                 </DockPanel>
-                <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"
+                <TextBlock x:Name="lblScrapeSourceNote" DockPanel.Dock="Bottom" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"
                            Text="Picking a result replaces the description, box art and banner. Info comes from TheGamesDB.net."/>
                 <ListBox x:Name="lbScrapeResults" Margin="0,10,0,0" SelectionChanged="ScrapeResults_SelectionChanged" Background="Transparent">
                   <ListBox.ItemTemplate>

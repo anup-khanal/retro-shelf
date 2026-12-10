@@ -30,6 +30,8 @@ namespace EverLoader.Models
     public class Secrets
     {
         public string TheGamesDBApi_ApiKey { get; set; }
+        public string ScreenScraper_DevId { get; set; }
+        public string ScreenScraper_DevPassword { get; set; }
     }
 
     public class BiosFile

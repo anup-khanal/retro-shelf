@@ -12,10 +12,13 @@ namespace EverLoader.Models
     {
         #region private properties
         private bool _optimizeImageSizes = true;
+        private string _scrapeSource = ScrapeSources.TheGamesDB;
         #endregion
 
         #region public properties
         public bool OptimizeImageSizes { get => _optimizeImageSizes; set => NotifyChange(ref _optimizeImageSizes, value); }
+        /// <summary>Where game info and artwork come from: TheGamesDB or ScreenScraper.</summary>
+        public string ScrapeSource { get => _scrapeSource; set => NotifyChange(ref _scrapeSource, value); }
         #endregion
 
         public event EventHandler UserSettingsChanged;
@@ -24,5 +27,11 @@ namespace EverLoader.Models
             backVar = value;
             if (UserSettingsChanged != null) UserSettingsChanged(this, EventArgs.Empty);
         }
+    }
+
+    public static class ScrapeSources
+    {
+        public const string TheGamesDB = "TheGamesDB";
+        public const string ScreenScraper = "ScreenScraper";
     }
 }

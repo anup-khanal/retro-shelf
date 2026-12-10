@@ -34,13 +34,19 @@ namespace EverLoader.Services
         private readonly ImageManager _imageManager;
         private readonly DownloadManager _downloadManager;
         private readonly AppSettings _appSettings;
+        private readonly ScreenScraperClient _screenScraper;
+        private readonly UserSettingsManager _userSettingsManager;
 
         public GamesManager(ITheGamesDBAPI tgdbApi,
             RomManager romManager,
             ImageManager imageManager,
             DownloadManager downloadManager,
-            AppSettings appSettings)
+            AppSettings appSettings,
+            ScreenScraperClient screenScraper,
+            UserSettingsManager userSettingsManager)
         {
+            _screenScraper = screenScraper;
+            _userSettingsManager = userSettingsManager;
             _tgdbApi = tgdbApi;
             _romManager = romManager;
             _imageManager = imageManager;
@@ -1092,7 +1098,110 @@ namespace EverLoader.Services
             }
         }
 
+        /// <summary>Fetches game info and artwork from the source chosen in Settings.</summary>
         internal async Task EnrichGames(IEnumerable<GameInfo> games, IProgress<(string, int, int)> progress)
+        {
+            if (_userSettingsManager.UserSettings.ScrapeSource == ScrapeSources.ScreenScraper)
+            {
+                if (_screenScraper.IsConfigured) await EnrichGamesFromScreenScraper(games.ToList(), progress);
+                return;
+            }
+            await EnrichGamesFromTgdb(games, progress);
+        }
+
+        #region ScreenScraper
+
+        private string GetLibraryRomPath(GameInfo game)
+        {
+            var path = $"{APP_GAMES_FOLDER}{game.Id}/{SUBFOLDER_ROM}{game.OriginalRomFileName}";
+            return File.Exists(path) ? path : null;
+        }
+
+        /// <summary>
+        /// ScreenScraper matches for a game: an exact match by ROM checksum first (when ScreenScraper knows the ROM),
+        /// then name search results.
+        /// </summary>
+        public async Task<List<SsGame>> FindOnScreenScraper(GameInfo game, string searchName, bool skipSearchWhenExact = false)
+        {
+            var platform = GetGamePlatform(game);
+            var ext = Path.GetExtension(game.romFileName);
+            var systemId = ScreenScraperClient.SystemIdFor(platform, ext);
+            var regions = ScreenScraperClient.RegionPreference(game.OriginalRomFileName);
+            var results = new List<SsGame>();
+
+            // checksum lookup (games over 10 MB are hashed by file name, so only send real checksums)
+            var romPath = GetLibraryRomPath(game);
+            if (romPath != null)
+            {
+                var size = new FileInfo(romPath).Length;
+                var realHashes = size < 10 * 1024 * 1024 && !game.IsMultiDisc;
+                var exact = await _screenScraper.LookupByRom(game.OriginalRomFileName, size,
+                    realHashes ? game.romCRC32 : null, realHashes ? game.romMD5 : null, systemId, regions);
+                if (exact != null) results.Add(exact);
+            }
+
+            if (!(skipSearchWhenExact && results.Count > 0) && !string.IsNullOrWhiteSpace(searchName))
+            {
+                foreach (var g in await _screenScraper.Search(searchName.Trim(), systemId, regions))
+                    if (!results.Any(r => r.Id == g.Id)) results.Add(g);
+            }
+            return results;
+        }
+
+        /// <summary>
+        /// Writes ScreenScraper info into the game the same way TheGamesDB info is written: description, players,
+        /// release date, genre, box art (large/medium/small) and banner, so the card files are identical.
+        /// </summary>
+        public async Task ApplyScreenScraperGame(GameInfo game, SsGame ss, bool setTitle, bool replaceBanner, int bannerIndex = 0)
+        {
+            if (!string.IsNullOrWhiteSpace(ss.Description)) game.romDescription = ss.Description;
+            if (ss.Players.HasValue) game.romPlayers = ss.Players.Value;
+            if (!string.IsNullOrEmpty(ss.ReleaseDate)) game.romReleaseDate = ss.ReleaseDate;
+            var genre = _screenScraper.MapToGenre(ss.Genres);
+            if (genre != null) game.romGenre = genre;
+            if (setTitle && !string.IsNullOrWhiteSpace(ss.Name)) game.romTitle = ss.Name;
+
+            if (ss.BoxArtUrl != null)
+                await _imageManager.ResizeImage(ss.BoxArtUrl, game, GetGameBoxartImageInfo(game.Id));
+            if (ss.BannerUrls.Length > 0 && (replaceBanner || string.IsNullOrEmpty(game.ImageBanner)))
+                await _imageManager.ResizeImage(ss.BannerUrls[Math.Clamp(bannerIndex, 0, ss.BannerUrls.Length - 1)], game,
+                    new[] { GetGameImageInfo(game.Id, ImageType.Banner) });
+
+            await SerializeGame(game);
+        }
+
+        /// <summary>
+        /// Auto-fetch from ScreenScraper: exact ROM matches are applied (including the title, like EverLoader does for
+        /// TheGamesDB checksum matches); otherwise a name search is applied only when it finds a single clear match.
+        /// </summary>
+        internal async Task EnrichGamesFromScreenScraper(List<GameInfo> games, IProgress<(string, int, int)> progress)
+        {
+            int processed = 0;
+            foreach (var game in games)
+            {
+                progress.Show(("Fetching info from ScreenScraper", ++processed, games.Count));
+                try
+                {
+                    var found = await FindOnScreenScraper(game, GetCleanedTitle(game.romTitle), skipSearchWhenExact: true);
+                    var exact = found.FirstOrDefault(g => g.IsExactRomMatch);
+                    if (exact != null)
+                    {
+                        await ApplyScreenScraperGame(game, exact, setTitle: true, replaceBanner: false);
+                        continue;
+                    }
+                    var compareTitle = GetCompareTitle(game.romTitle);
+                    var byName = found.Where(g => GetCompareTitle(g.Name) == compareTitle).ToList();
+                    if (byName.Count > 0 && byName.All(g => g.SystemId == byName[0].SystemId))
+                        await ApplyScreenScraperGame(game, byName[0], setTitle: false, replaceBanner: false);
+                }
+                catch (ScreenScraperException) { throw; } // login / quota problems: stop
+                catch (Exception) { /* network or image problem for this game: carry on with the next */ }
+            }
+        }
+
+        #endregion
+
+        internal async Task EnrichGamesFromTgdb(IEnumerable<GameInfo> games, IProgress<(string, int, int)> progress)
         {
             var mappedGames = new Dictionary<int, List<GameInfo>>();
             int mappedGamesCount = 0;

@@ -34,6 +34,7 @@ namespace EverLoader.Views
         private readonly AppUpdateManager _appUpdateManager;
         private readonly AppSettings _appSettings;
         private readonly UserSettingsManager _userSettingsManager;
+        private readonly ScreenScraperClient _screenScraper;
 
         private readonly Dictionary<string, GameCard> _cards = new();
         private readonly ObservableCollection<GameCard> _visible = new();
@@ -67,6 +68,7 @@ namespace EverLoader.Views
             _appUpdateManager = sp.GetRequiredService<AppUpdateManager>();
             _appSettings = sp.GetRequiredService<AppSettings>();
             _userSettingsManager = sp.GetRequiredService<UserSettingsManager>();
+            _screenScraper = sp.GetRequiredService<ScreenScraperClient>();
 
             InitializeComponent();
 
@@ -78,6 +80,7 @@ namespace EverLoader.Views
                 .Concat(new[] { "Action", "Action / Shooting", "Adventure", "Educational", "Fighting", "Puzzle", "Racing", "Racing / Sports", "RPG", "Shoot-'em-Up", "Simulation", "Sports", "Table" })
                 .Distinct().OrderBy(g => g).ToList();
             OptimizeMenuItem.IsChecked = _userSettingsManager.UserSettings.OptimizeImageSizes;
+            ShowScrapeSource();
 
             _gamesManager.PlatformSelector = (platforms, game) =>
                 Dispatcher.UIThread.InvokeAsync(() => Dialogs.SelectPlatform(this, platforms, game));
@@ -120,9 +123,11 @@ namespace EverLoader.Views
             _sdWatchTimer.Start();
             await WatchSdCards();
 
-            if (string.IsNullOrWhiteSpace(_appSettings.Secrets?.TheGamesDBApi_ApiKey))
+            if (ScrapeSource == ScrapeSources.ScreenScraper ? !_screenScraper.IsConfigured : string.IsNullOrWhiteSpace(_appSettings.Secrets?.TheGamesDBApi_ApiKey))
             {
-                ShowToast("Tip: add a TheGamesDB API key (Settings menu) to fetch box art automatically", 7);
+                ShowToast(ScrapeSource == ScrapeSources.ScreenScraper
+                    ? "Tip: add your ScreenScraper login (Settings menu) to fetch box art automatically"
+                    : "Tip: add a TheGamesDB API key (Settings menu) to fetch box art automatically", 7);
             }
         }
 
@@ -449,7 +454,7 @@ namespace EverLoader.Views
                     // scrape
                     tbScrapeName.Text = _gamesManager.GetCleanedTitle(_game.romTitle);
                     lbScrapeResults.ItemsSource = null;
-                    lblScrapeFilter.Text = $"Searching TheGamesDB within: {_game.romPlatform}";
+                    lblScrapeFilter.Text = $"Searching {ScrapeSource} within: {_game.romPlatform}";
                     llBannerNext.IsVisible = llBannerPrev.IsVisible = false;
                     _bannerOffset = _game.ImageBannerVerticalOffset;
                 }
@@ -763,6 +768,20 @@ namespace EverLoader.Views
 
         private async void BannerNextPrev_Click(object sender, RoutedEventArgs e)
         {
+            if (lbScrapeResults.SelectedItem is SsScrapeResult ssr && _game != null && ssr.Game.BannerUrls.Length > 0)
+            {
+                _bannerOffset = 0;
+                var count = ssr.Game.BannerUrls.Length;
+                ssr.UIBannerIndex = (ssr.UIBannerIndex + (sender == llBannerNext ? 1 : count - 1)) % count;
+                try
+                {
+                    await _imageManager.ResizeImage(ssr.Game.BannerUrls[ssr.UIBannerIndex], _game, new[] { _gamesManager.GetGameImageInfo(_game.Id, ImageType.Banner) });
+                }
+                catch (Exception ex) { ShowToast($"Could not download banner: {ex.Message}"); return; }
+                await SaveNow(_game);
+                LoadArtwork();
+                return;
+            }
             if (lbScrapeResults.SelectedItem is not TgdbScrapeResult r || r.Banners == null || _game == null) return;
             _bannerOffset = 0;
             if (sender == llBannerNext) { if (++r.UIBannerIndex >= r.Banners.Length) r.UIBannerIndex = 0; }
@@ -785,17 +804,37 @@ namespace EverLoader.Views
         private async void Scrape_Click(object sender, RoutedEventArgs e)
         {
             if (_game == null) return;
-            if (!await EnsureApiKey()) return;
-            var platform = _gamesManager.GetGamePlatform(_game);
+            if (!await EnsureScrapeSourceReady()) return;
+            var game = _game;
+            var platform = _gamesManager.GetGamePlatform(game);
             btnScrape.IsEnabled = false;
             lblScrapeFilter.Text = "Searching…";
             try
             {
-                var results = (await _scrapeManager.ScrapeByGameTitle(tbScrapeName.Text, platform?.TGDB_PlatformIds ?? new IdName[0])).ToList();
-                lbScrapeResults.ItemsSource = results;
-                lblScrapeFilter.Text = results.Count == 0
+                int count;
+                if (ScrapeSource == ScrapeSources.ScreenScraper)
+                {
+                    var found = await Task.Run(() => _gamesManager.FindOnScreenScraper(game, tbScrapeName.Text));
+                    var results = found.Select(g => new SsScrapeResult
+                    {
+                        Game = g,
+                        GameName = $"{g.Name} ({string.Join(" - ", new[] { g.ReleaseDate?.Substring(0, 4), g.SystemName }.Where(x => !string.IsNullOrEmpty(x)))})"
+                            + (g.IsExactRomMatch ? "  ✓ exact ROM match" : "")
+                    }).ToList();
+                    if (game != _game) return;
+                    lbScrapeResults.ItemsSource = results;
+                    count = results.Count;
+                }
+                else
+                {
+                    var results = (await _scrapeManager.ScrapeByGameTitle(tbScrapeName.Text, platform?.TGDB_PlatformIds ?? new IdName[0])).ToList();
+                    if (game != _game) return;
+                    lbScrapeResults.ItemsSource = results;
+                    count = results.Count;
+                }
+                lblScrapeFilter.Text = count == 0
                     ? "No results — try again using fewer words."
-                    : $"{results.Count} result{(results.Count == 1 ? "" : "s")} on {_game.romPlatform}. Pick one to apply it:";
+                    : $"{count} result{(count == 1 ? "" : "s")} on {ScrapeSource} for {game.romPlatform}. Pick one to apply it:";
             }
             catch (Exception ex)
             {
@@ -805,9 +844,81 @@ namespace EverLoader.Views
             finally { btnScrape.IsEnabled = true; }
         }
 
+        private string ScrapeSource => _userSettingsManager.UserSettings.ScrapeSource == ScrapeSources.ScreenScraper
+            ? ScrapeSources.ScreenScraper : ScrapeSources.TheGamesDB;
+
+        private bool _settingSource;
+        private void ShowScrapeSource()
+        {
+            _settingSource = true;
+            var ss = ScrapeSource == ScrapeSources.ScreenScraper;
+            cbScrapeSource.SelectedIndex = ss ? 1 : 0;
+            lblScrapeSourceNote.Text = $"Picking a result replaces the description, box art and banner. Info comes from {(ss ? "ScreenScraper.fr" : "TheGamesDB.net")}.";
+            if (_game != null && lbScrapeResults.ItemsSource == null) lblScrapeFilter.Text = $"Searching {ScrapeSource} within: {_game.romPlatform}";
+            foreach (var item in SourceMenuItems) item.IsChecked = (string)item.Header == ScrapeSource;
+            _settingSource = false;
+        }
+
+        private void SetScrapeSource(string source)
+        {
+            if (_userSettingsManager.UserSettings.ScrapeSource != source)
+            {
+                _userSettingsManager.UserSettings.ScrapeSource = source;
+                lbScrapeResults.ItemsSource = null;
+            }
+            ShowScrapeSource();
+        }
+
+        private void ScrapeSource_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_settingSource || cbScrapeSource == null || cbScrapeSource.SelectedIndex < 0) return;
+            SetScrapeSource(cbScrapeSource.SelectedIndex == 1 ? ScrapeSources.ScreenScraper : ScrapeSources.TheGamesDB);
+        }
+
+        private void SourceTgdb_Click(object sender, EventArgs e) => SetScrapeSource(ScrapeSources.TheGamesDB);
+        private void SourceScreenScraper_Click(object sender, EventArgs e) => SetScrapeSource(ScrapeSources.ScreenScraper);
+
+        private IEnumerable<NativeMenuItem> SourceMenuItems =>
+            NativeMenu.GetMenu(this).Items.OfType<NativeMenuItem>()
+                .SelectMany(i => i.Menu?.Items.OfType<NativeMenuItem>() ?? Enumerable.Empty<NativeMenuItem>())
+                .SelectMany(i => i.Menu?.Items.OfType<NativeMenuItem>() ?? Enumerable.Empty<NativeMenuItem>())
+                .Where(i => i.ToggleType == NativeMenuItemToggleType.Radio);
+
+        private async void ScreenScraperAccount_Click(object sender, EventArgs e)
+        {
+            var current = _screenScraper.Credentials;
+            var entered = await Dialogs.AskScreenScraperAccount(this, current, async (devId, devPw, user, pw) =>
+            {
+                var probe = new ScreenScraperClient(_appSettings) { BaseUrl = _screenScraper.BaseUrl };
+                probe.UseCredentials(devId?.Trim(), devPw, user?.Trim(), pw);
+                return await Task.Run(() => probe.CheckLogin());
+            });
+            if (entered == null) return;
+            try
+            {
+                var v = entered.Value;
+                _screenScraper.SaveCredentials(v.devId, v.devPassword, v.user, v.password);
+            }
+            catch (Exception ex)
+            {
+                await Dialogs.Message(this, ex.Message, "Could not save", MsgIcon.Error);
+                return;
+            }
+            if (_screenScraper.IsConfigured && ScrapeSource != ScrapeSources.ScreenScraper &&
+                await Dialogs.Message(this, "Saved in your Keychain. Use ScreenScraper as the game info source from now on?", "ScreenScraper account",
+                    MsgIcon.Question, okText: "Use ScreenScraper", cancelText: "Keep TheGamesDB"))
+                SetScrapeSource(ScrapeSources.ScreenScraper);
+            else ShowToast("ScreenScraper login saved");
+        }
+
         private bool _scrapeWarningShown;
         private async void ScrapeResults_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            if (lbScrapeResults.SelectedItem is SsScrapeResult ssr && _game != null)
+            {
+                await ApplyScreenScraperResult(ssr);
+                return;
+            }
             if (lbScrapeResults.SelectedItem is not TgdbScrapeResult r || _game == null) return;
             if ((_game.romDescription != "" || _game.Image != null || _game.Image1080 != null) && !_scrapeWarningShown)
             {
@@ -851,9 +962,52 @@ namespace EverLoader.Views
             ShowToast($"Applied info for {r.Game.GameTitle}");
         }
 
+        private async Task ApplyScreenScraperResult(SsScrapeResult r)
+        {
+            if ((_game.romDescription != "" || _game.Image != null || _game.Image1080 != null) && !_scrapeWarningShown)
+            {
+                if (!await Dialogs.Message(this, "This will overwrite the current description and images with the information from ScreenScraper.\nIs this OK?",
+                    "Apply game info", MsgIcon.Question, yesNo: true)) return;
+                _scrapeWarningShown = true;
+            }
+
+            var game = _game;
+            game.GameInfoChanged -= Game_GameInfoChanged;
+            try
+            {
+                _bannerOffset = 0;
+                r.UIBannerIndex = 0;
+                await RunWithProgress("Downloading artwork…", _ =>
+                    _gamesManager.ApplyScreenScraperGame(game, r.Game, setTitle: false, replaceBanner: true));
+            }
+            catch (Exception ex) { ShowScrapingError(ex); }
+            finally
+            {
+                await SaveNow(game);
+                game.GameInfoChanged += Game_GameInfoChanged;
+            }
+            if (game != _game) return;
+            llBannerNext.IsVisible = llBannerPrev.IsVisible = r.Game.BannerUrls.Length > 1;
+            LoadDetail(full: false);
+            if (_cards.TryGetValue(game.Id, out var card)) { card.Refresh(); card.LoadThumb(); }
+            UpdateNavCounts();
+            ShowToast($"Applied info for {r.Game.Name}");
+        }
+
         private async void ShowScrapingError(Exception ex)
         {
-            await Dialogs.Message(this, $"There were problems calling TheGamesDB.\n\n{ex.Message}\n{ex.InnerException?.Message}", "Scraping error", MsgIcon.Error);
+            var source = ex is ScreenScraperException || ScrapeSource == ScrapeSources.ScreenScraper ? "ScreenScraper" : "TheGamesDB";
+            await Dialogs.Message(this, $"There were problems calling {source}.\n\n{ex.Message}\n{ex.InnerException?.Message}", "Scraping error", MsgIcon.Error);
+        }
+
+        private async Task<bool> EnsureScrapeSourceReady()
+        {
+            if (ScrapeSource == ScrapeSources.TheGamesDB) return await EnsureApiKey();
+            if (_screenScraper.IsConfigured) return true;
+            if (await Dialogs.Message(this, "Fetching game info from ScreenScraper needs a ScreenScraper developer login. Do you want to enter it now?",
+                "ScreenScraper login needed", MsgIcon.Question, yesNo: true))
+                ScreenScraperAccount_Click(null, null);
+            return false;
         }
 
         private async Task<bool> EnsureApiKey()
@@ -969,7 +1123,7 @@ namespace EverLoader.Views
         {
             var ids = SelectedCards.Select(c => c.Id).ToList();
             if (ids.Count == 0) return;
-            if (!await EnsureApiKey()) return;
+            if (!await EnsureScrapeSourceReady()) return;
             if (_game != null) _game.GameInfoChanged -= Game_GameInfoChanged;
             try
             {

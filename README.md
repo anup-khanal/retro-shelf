@@ -34,6 +34,20 @@ project before building to embed a key:
 { "Secrets": { "TheGamesDBApi_ApiKey": "YOUR_KEY" } }
 ```
 
+## ScreenScraper
+RetroShelf can also fetch game info and artwork from [ScreenScraper.fr](https://www.screenscraper.fr/), which matches games by
+the exact ROM file (checksum) and has good coverage of obscure and homebrew games.
+
+1. Request a developer ID and password for RetroShelf on the ScreenScraper forum. A free ScreenScraper user account is optional
+   and raises your daily limit.
+2. Enter them under **Settings → ScreenScraper Account…** (use **Test** to check them). They're stored in your macOS Keychain.
+3. Pick **Settings → Game Info Source → ScreenScraper**, or switch the source in a game's **Find Info** tab.
+
+Auto-fetch (on import, or **Library → Auto-scrape Selected**) applies exact ROM matches, and name matches only when there is one
+clear result. ScreenScraper info is saved exactly like TheGamesDB info (same game fields and the same 474×666, 260×358, 112×157
+box art and 1920×551 banner files), so the Evercade reads it the same way. Builders can embed a developer login with
+`"ScreenScraper_DevId"` and `"ScreenScraper_DevPassword"` in `secrets.json`.
+
 ## Data
 Your library lives in `~/Library/Application Support/RetroShelf/library/` (**Library → Show Library Folder in Finder**).
 To migrate from Windows EverLoader, copy the contents of its `everloader_data` folder there. Image paths are fixed up automatically.

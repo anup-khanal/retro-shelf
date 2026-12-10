@@ -191,6 +191,72 @@ namespace EverLoader.Views
             return result;
         }
 
+        /// <summary>
+        /// Asks for ScreenScraper logins. Returns null when cancelled. <paramref name="test"/> is called with the entered
+        /// values and returns a status text (or throws) so the user can check them before saving.
+        /// </summary>
+        public static async Task<(string devId, string devPassword, string user, string password)?> AskScreenScraperAccount(
+            Window owner, (string devId, string devPassword, string user, string password) current,
+            Func<string, string, string, string, Task<string>> test)
+        {
+            var w = MakeWindow("ScreenScraper account", 500);
+            (string, string, string, string)? result = null;
+            var tbDevId = new TextBox { Text = current.devId ?? "", Watermark = "Developer ID" };
+            var tbDevPw = new TextBox { Text = current.devPassword ?? "", Watermark = "Developer password", PasswordChar = '•' };
+            var tbUser = new TextBox { Text = current.user ?? "", Watermark = "Username (optional)" };
+            var tbPw = new TextBox { Text = current.password ?? "", Watermark = "Password (optional)", PasswordChar = '•' };
+            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+
+            var testBtn = new Button { Content = "Test", MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+            testBtn.Click += async (_, _) =>
+            {
+                testBtn.IsEnabled = false;
+                status.Foreground = Brushes.Gray;
+                status.Text = "Checking…";
+                try
+                {
+                    status.Text = await test(tbDevId.Text, tbDevPw.Text, tbUser.Text, tbPw.Text);
+                    status.Foreground = Brushes.MediumSeaGreen;
+                }
+                catch (Exception ex)
+                {
+                    status.Text = ex.Message;
+                    status.Foreground = Brushes.OrangeRed;
+                }
+                finally { testBtn.IsEnabled = true; }
+            };
+            var ok = new Button { Content = "Save", IsDefault = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+            ok.Classes.Add("accent");
+            ok.Click += (_, _) => { result = (tbDevId.Text, tbDevPw.Text, tbUser.Text, tbPw.Text); w.Close(); };
+            var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+            cancel.Click += (_, _) => w.Close();
+            var link = new Button { Content = "Open screenscraper.fr", Classes = { "link" }, Foreground = Brushes.DodgerBlue };
+            link.Click += (_, _) => OpenUrl("https://www.screenscraper.fr/");
+
+            TextBlock Label(string text) => new TextBlock { Text = text, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 8, 0, 0) };
+            w.Content = new StackPanel
+            {
+                Margin = new Thickness(20),
+                Spacing = 6,
+                Children =
+                {
+                    new TextBlock { TextWrapping = TextWrapping.Wrap, Text =
+                        "ScreenScraper.fr has descriptions, box art and screenshots for most retro games, matched by the exact ROM file. " +
+                        "Apps need a developer ID and password, which you request on the ScreenScraper forum. " +
+                        "A free ScreenScraper account is optional and raises your daily limit. Everything is kept in your macOS Keychain." },
+                    link,
+                    Label("Developer login"),
+                    tbDevId, tbDevPw,
+                    Label("Your ScreenScraper account"),
+                    tbUser, tbPw,
+                    status,
+                    ButtonRow(testBtn, cancel, ok)
+                }
+            };
+            await w.ShowDialog(owner);
+            return result;
+        }
+
         public static async Task<string> CreateNewFolder(Window owner, string sdDrive)
         {
             var w = MakeWindow("Create New Games Folder on MicroSD", 520);

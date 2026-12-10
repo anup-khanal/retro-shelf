@@ -46,6 +46,7 @@ namespace EverLoader
 
             services.AddSingleton(appSettings);
             services.AddSingleton<ScrapeManager>();
+            services.AddSingleton<ScreenScraperClient>();
             services.AddSingleton<GamesManager>();
             services.AddSingleton<RomManager>();
             services.AddSingleton<ImageManager>();
