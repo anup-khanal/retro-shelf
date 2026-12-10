@@ -3,7 +3,20 @@
 A native macOS game library for loading games onto a MicroSD card for the Evercade™ with an EverSD cartridge.
 It is based on the open-source [EverLoader](https://github.com/EverSD-Cart/EverLoader) (GPL-3.0), with a new interface built around your box art.
 
-![Library](docs/screenshot-library.png)
+[![Latest release](https://img.shields.io/github/v/release/anup-khanal/retro-shelf)](https://github.com/anup-khanal/retro-shelf/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/anup-khanal/retro-shelf/total)](https://github.com/anup-khanal/retro-shelf/releases)
+
+![Your library as a cover grid](docs/screenshots/library.png)
+
+## Screenshots
+
+| Game details | Artwork |
+|---|---|
+| ![Game details with description, genre and release date](docs/screenshots/game-details.png) | ![Banner and box art in every size the Evercade uses](docs/screenshots/artwork.png) |
+
+**Fetching game info:** select games and click **Fetch Info**. Each cover shows a spinner, then its box art appears as soon as it's downloaded.
+
+![Covers filling in while game info is fetched](docs/screenshots/fetching.png)
 
 ## What's different from EverLoader
 - **Cover grid library** with box art, platform badges, year and genre. Games without art get generated cover tiles.
@@ -62,6 +75,15 @@ dotnet run                # run from source
 ```
 
 Disclaimer: EverSD, EverLoader and RetroShelf are not affiliated in any way with EVERCADE™. EverSD does not support or condone piracy.
+
+## Download counts
+The Downloads badge above shows the total across all releases. For a count per release and per file, run:
+
+```bash
+scripts/downloads.sh
+```
+
+It needs the [GitHub CLI](https://cli.github.com) (`gh`). Updates installed from inside the app count as downloads too, because the app downloads the same DMG files.
 
 ## Credits
 
