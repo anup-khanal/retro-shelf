@@ -7,8 +7,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>EverLoader</RootNamespace>
     <AssemblyName>RetroShelf</AssemblyName>
-    <Version>1.0.0</Version>
-    <InformationalVersion>1.0.0</InformationalVersion>
+    <Version>1.1.0</Version>
+    <InformationalVersion>1.1.0</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationManifest></ApplicationManifest>
