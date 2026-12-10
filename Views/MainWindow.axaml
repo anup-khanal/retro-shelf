@@ -47,7 +47,7 @@
       <NativeMenuItem Header="Help">
         <NativeMenu>
           <NativeMenuItem Header="Supported Systems" Click="SupportedSystems_Click"/>
-          <NativeMenuItem Header="Check Upstream EverLoader Releases…" Click="CheckUpdates_Click"/>
+          <NativeMenuItem Header="Check for Updates…" Click="CheckUpdates_Click"/>
           <NativeMenuItem Header="About RetroShelf…" Click="About_Click"/>
         </NativeMenu>
       </NativeMenuItem>

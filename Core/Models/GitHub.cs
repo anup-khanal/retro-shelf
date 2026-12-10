@@ -12,11 +12,14 @@ namespace EverLoader.Models
         public bool prerelease { get; set; }
         public GitHubAsset[] assets { get; set; }
         public string body { get; set; }
+        public string html_url { get; set; }
     }
 
     public class GitHubAsset
     {
         public string name { get; set; }
         public string browser_download_url { get; set; }
+        public long size { get; set; }
+        public string digest { get; set; } // "sha256:…"
     }
 }

@@ -123,6 +123,8 @@ namespace EverLoader.Views
             _sdWatchTimer.Start();
             await WatchSdCards();
 
+            await CheckForUpdates(userAsked: false);
+
             if (ScrapeSource == ScrapeSources.ScreenScraper ? !_screenScraper.IsConfigured : string.IsNullOrWhiteSpace(_appSettings.Secrets?.TheGamesDBApi_ApiKey))
             {
                 ShowToast(ScrapeSource == ScrapeSources.ScreenScraper
@@ -1522,14 +1524,75 @@ namespace EverLoader.Views
         private void SupportedSystems_Click(object sender, EventArgs e) =>
             Dialogs.OpenUrl("https://github.com/EverSD-Cart/EverLoader/blob/main/Docs/SUPPORTED_SYSTEMS.md");
 
-        private async void CheckUpdates_Click(object sender, EventArgs e)
+        // =====================================================================
+        //  Updates (GitHub releases)
+        // =====================================================================
+        private async void CheckUpdates_Click(object sender, EventArgs e) => await CheckForUpdates(userAsked: true);
+
+        private async Task CheckForUpdates(bool userAsked)
         {
-            var r = await _appUpdateManager.CheckForUpdate();
-            if (!r.Found) { await Dialogs.Message(this, "Could not reach GitHub releases.", "Update check"); return; }
-            if (await Dialogs.Message(this,
-                $"Latest upstream EverLoader release: {r.LatestVersion} (RetroShelf {Constants.AppVersion} is based on EverLoader 2.4.0).\n\n{r.ReleaseNotes}",
-                "Upstream releases", okText: "Open release page", cancelText: "Close"))
-                Dialogs.OpenUrl(r.ReleaseUrl);
+            if (!userAsked)
+            {
+                var last = _userSettingsManager.UserSettings.LastUpdateCheck;
+                if (last.HasValue && DateTime.UtcNow - last.Value < TimeSpan.FromDays(1)) return;
+            }
+
+            var r = await Task.Run(() => _appUpdateManager.CheckForUpdate());
+            if (r.Found) _userSettingsManager.UserSettings.LastUpdateCheck = DateTime.UtcNow;
+
+            if (!r.Found)
+            {
+                if (userAsked) await Dialogs.Message(this, r.Error ?? "Couldn't check for updates.", "Check for updates", MsgIcon.Warning);
+                return;
+            }
+            if (!r.IsNewer)
+            {
+                if (userAsked) await Dialogs.Message(this, $"You're up to date. RetroShelf {Constants.AppVersion} is the latest version.", "Check for updates");
+                return;
+            }
+
+            var notes = AppUpdateManager.NotesForDialog(r.ReleaseNotes);
+            if (!await Dialogs.Message(this,
+                $"RetroShelf {r.LatestVersion} is available. You have {Constants.AppVersion}.\n\n{notes}\n\nUpdating keeps your library and settings. RetroShelf restarts when it's done.",
+                "Update available", MsgIcon.Info, okText: "Update", cancelText: "Later")) return;
+            await InstallUpdate(r);
+        }
+
+        private async Task InstallUpdate(UpdateCheckResult r)
+        {
+            var target = AppUpdateManager.CurrentAppBundle;
+            if (target == null || r.DmgUrl == null)
+            {
+                if (await Dialogs.Message(this,
+                    target == null
+                        ? "This copy of RetroShelf isn't running from an app bundle, so it can't update itself. Download the new version from the release page."
+                        : $"This release has no download for this Mac. Open the release page?",
+                    "Update", MsgIcon.Info, okText: "Open release page", cancelText: "Close"))
+                    Dialogs.OpenUrl(r.ReleaseUrl);
+                return;
+            }
+
+            await FlushSaves();
+            string staged = null;
+            try
+            {
+                await RunWithProgress($"Downloading RetroShelf {r.LatestVersion}…", async p =>
+                {
+                    staged = await Task.Run(() => _appUpdateManager.DownloadAndStage(r, target, p));
+                });
+            }
+            catch (Exception ex)
+            {
+                if (await Dialogs.Message(this, $"The update couldn't be installed.\n\n{ex.Message}", "Update failed", MsgIcon.Error,
+                    okText: "Open release page", cancelText: "Close"))
+                    Dialogs.OpenUrl(r.ReleaseUrl);
+                return;
+            }
+
+            _appUpdateManager.InstallOnQuit(staged, target, Environment.ProcessId, relaunch: true);
+            if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.Shutdown();
+            else Close();
         }
 
         private async void About_Click(object sender, EventArgs e) => await Dialogs.ShowAbout(this);
