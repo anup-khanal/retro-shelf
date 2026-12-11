@@ -1537,6 +1537,23 @@ namespace EverLoader.Views
                 await Dialogs.Message(this, "Mark some games for the MicroSD first: click the ✓ badge on a cover, or select games and press Space.", "No games marked");
                 return;
             }
+            var toRemove = _gamesManager.GamesToRemoveFromSd(SDDrive);
+            if (toRemove.Count > 0)
+            {
+                var n = toRemove.Count;
+                var games = $"{n} game{(n == 1 ? "" : "s")}";
+                var names = toRemove.Select(g => g.romTitle ?? g.Id).OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList();
+                var list = " - " + string.Join("\n - ", names.Take(12)) + (n > 12 ? $"\n …and {n - 12} more" : "");
+                var noneMarked = !_gamesManager.Games.Any(g => g.IsSelected);
+                var message = noneMarked
+                    ? $"No games are marked for the MicroSD, so syncing will remove these {games} from the card:\n\n{list}\n\n" +
+                      "To keep games on the card, mark them first: click the ✓ badge on a cover, or select games and press Space."
+                    : $"These {games} are on the MicroSD but not marked, so syncing will remove them from the card:\n\n{list}\n\n" +
+                      "They stay in your RetroShelf library. To keep them on the card, mark them before syncing.";
+                if (!await Dialogs.Message(this, message, $"Remove {games} from the MicroSD?",
+                        MsgIcon.Warning, okText: $"Remove {games} and sync", cancelText: "Cancel", dangerous: true))
+                    return;
+            }
             if (_gamesManager.Games.Any(g => g.IsSelected && g.RetroArchCore != null) && !Directory.Exists($"{SDCardHelper.GetVolumeRoot(SDDrive)}retroarch"))
             {
                 if (await Dialogs.Message(this,

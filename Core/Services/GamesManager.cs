@@ -190,6 +190,17 @@ namespace EverLoader.Services
                 .Any(i => _games.ContainsKey(i));
         }
 
+        /// <summary>Games on the MicroSD that a sync would remove, because they are not marked for it.</summary>
+        public List<GameInfo> GamesToRemoveFromSd(string sdDrive)
+        {
+            var sdGamesDir = new DirectoryInfo($"{sdDrive}game");
+            if (!sdGamesDir.Exists) return new List<GameInfo>();
+            return sdGamesDir.EnumerateFiles("*.json")
+                .Select(j => _games.TryGetValue(Path.GetFileNameWithoutExtension(j.Name), out var g) ? g : null)
+                .Where(g => g != null && !g.IsSelected)
+                .ToList();
+        }
+
         public async Task SyncToSd(string sdDrive, string cartName, IProgress<(string, int, int)> progress)
         {
             var selectedGameIds = _games.Values.Where(g => g.IsSelected).Select(g => g.Id).ToArray();

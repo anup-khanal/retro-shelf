@@ -47,19 +47,20 @@ namespace EverLoader.Views
         }
 
         /// <summary>Shows a message. Returns true when the OK/Yes button was clicked.</summary>
-        public static async Task<bool> Message(Window owner, string message, string title, MsgIcon icon = MsgIcon.Info, bool yesNo = false, string okText = null, string cancelText = null)
+        public static async Task<bool> Message(Window owner, string message, string title, MsgIcon icon = MsgIcon.Info, bool yesNo = false, string okText = null, string cancelText = null, bool dangerous = false)
         {
+            // dangerous: Return/Enter picks Cancel, so the risky choice needs a deliberate click
             var w = MakeWindow(title, 460);
             bool result = false;
             var glyph = icon switch { MsgIcon.Warning => "⚠️", MsgIcon.Error => "⛔️", MsgIcon.Question => "❓", _ => "ℹ️" };
 
-            var ok = new Button { Content = okText ?? (yesNo ? "Yes" : "OK"), IsDefault = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
-            ok.Classes.Add("accent");
+            var ok = new Button { Content = okText ?? (yesNo ? "Yes" : "OK"), IsDefault = !dangerous, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+            if (!dangerous) ok.Classes.Add("accent");
             ok.Click += (_, _) => { result = true; w.Close(); };
             var buttons = new List<Button>();
             if (yesNo || cancelText != null)
             {
-                var no = new Button { Content = cancelText ?? "No", IsCancel = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+                var no = new Button { Content = cancelText ?? "No", IsCancel = true, IsDefault = dangerous, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
                 no.Click += (_, _) => { result = false; w.Close(); };
                 buttons.Add(no);
             }
