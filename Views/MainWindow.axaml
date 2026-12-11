@@ -195,7 +195,7 @@
               <DataTemplate DataType="local:GameCard">
                 <StackPanel Width="164">
                   <Border Classes="cover" Width="164" Height="230" CornerRadius="10" ClipToBounds="True"
-                          BorderThickness="2" BorderBrush="Transparent" Background="{Binding PlaceholderBrush}"
+                          Background="{Binding PlaceholderBrush}"
                           BoxShadow="0 8 24 0 #66000000">
                     <Panel>
                       <StackPanel VerticalAlignment="Center" IsVisible="{Binding !HasThumb}" Margin="12">

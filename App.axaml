@@ -121,6 +121,11 @@
     <Style Selector="ListBox#gamesList ListBoxItem:selected /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource AccentSoft}"/>
     </Style>
+    <!-- set here, not on the Border itself: a value set on the element would override the selected style -->
+    <Style Selector="ListBox#gamesList ListBoxItem Border.cover">
+      <Setter Property="BorderThickness" Value="3"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
     <Style Selector="ListBox#gamesList ListBoxItem:selected Border.cover">
       <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
     </Style>

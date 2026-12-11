@@ -324,8 +324,11 @@ namespace EverLoader.Views
         {
             UpdateFetchInfoButton();
             if (_refreshingGrid) return;
-            var card = e.AddedItems.OfType<GameCard>().LastOrDefault() ?? SelectedCards.LastOrDefault();
-            if (card == null) { HideDetail(); return; }
+            // details only for a single game: with several selected (e.g. Select all) the panel would
+            // show just one of them and look like only that game is selected
+            var selected = SelectedCards.Take(2).ToList();
+            if (selected.Count != 1) { HideDetail(); return; }
+            var card = selected[0];
             if (card.Game != _game) ShowDetail(card.Game);
         }
 
