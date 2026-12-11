@@ -14,6 +14,7 @@ namespace EverLoader.Models
         private bool _optimizeImageSizes = true;
         private string _scrapeSource = ScrapeSources.TheGamesDB;
         private DateTime? _lastUpdateCheck;
+        private int _artworkVersion;
         #endregion
 
         #region public properties
@@ -22,6 +23,8 @@ namespace EverLoader.Models
         public string ScrapeSource { get => _scrapeSource; set => NotifyChange(ref _scrapeSource, value); }
         /// <summary>When RetroShelf last checked GitHub for a new version (UTC).</summary>
         public DateTime? LastUpdateCheck { get => _lastUpdateCheck; set => NotifyChange(ref _lastUpdateCheck, value); }
+        /// <summary>Which artwork drawing method the library's images were last made with (see GamesManager.ArtworkVersion).</summary>
+        public int ArtworkVersion { get => _artworkVersion; set => NotifyChange(ref _artworkVersion, value); }
         #endregion
 
         public event EventHandler UserSettingsChanged;

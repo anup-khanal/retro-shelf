@@ -121,6 +121,18 @@ namespace EverLoader.Views
             BuildNav(selectKey: nameof(RomFeatureFilter.AllRoms));
             UpdateSelectedCount();
 
+            // artwork drawn by an older version: redraw it once with the current method
+            var settings = _userSettingsManager.UserSettings;
+            if (settings.ArtworkVersion < GamesManager.ArtworkVersion)
+            {
+                if (_gamesManager.Games.Any())
+                {
+                    var n = await RedrawArtwork("Updating artwork for the new, sharper covers…");
+                    if (n > 0) ShowToast($"Covers redrawn for {n} games: sync to update them on the MicroSD", 6);
+                }
+                settings.ArtworkVersion = GamesManager.ArtworkVersion;
+            }
+
             _ = Task.Run(async () => { try { await _romManager.Init(); } catch { } });
 
             // watch for MicroSD cards being inserted / removed
@@ -1655,6 +1667,20 @@ namespace EverLoader.Views
             if (key == null) return;
             Program.SaveApiKey(key);
             await Dialogs.Message(this, "Saved. Quit and reopen RetroShelf to start using the new key.", "API key saved");
+        }
+
+        private async Task<int> RedrawArtwork(string text)
+        {
+            int n = 0;
+            try { await RunWithProgress(text, p => Task.Run(async () => n = await _gamesManager.RedrawArtwork(p))); }
+            catch (Exception ex) { await Dialogs.Message(this, $"Could not redraw the artwork.\n\n{ex.Message}", "Redraw failed", MsgIcon.Error); }
+            return n;
+        }
+
+        private async void RedrawArtwork_Click(object sender, EventArgs e)
+        {
+            var n = await RedrawArtwork("Redrawing artwork…");
+            ShowToast($"Covers redrawn for {n} games: sync to update them on the MicroSD", 6);
         }
 
         private void OpenDataFolder_Click(object sender, EventArgs e) => Dialogs.OpenUrl(Constants.APP_ROOT_FOLDER);

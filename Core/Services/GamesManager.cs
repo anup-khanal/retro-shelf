@@ -949,6 +949,45 @@ namespace EverLoader.Services
             }
         }
 
+        /// <summary>Raise when the way artwork is drawn changes, so existing libraries get redrawn once.
+        /// 2 = Lanczos resize + light sharpen (1.3.2).</summary>
+        public const int ArtworkVersion = 2;
+
+        /// <summary>Redraws every game's box art and banner from the originals kept in images/source.
+        /// The redrawn files are newer than the copies on the MicroSD, so the next sync replaces them.</summary>
+        public async Task<int> RedrawArtwork(IProgress<(string, int, int)> progress)
+        {
+            var games = _games.Values.ToList();
+            int done = 0, redrawn = 0;
+            foreach (var game in games)
+            {
+                progress?.Show(("Redrawing artwork", ++done, games.Count));
+                var current = new Dictionary<ImageType, string>
+                {
+                    [ImageType.Small] = game.Image, [ImageType.Medium] = game.ImageHD,
+                    [ImageType.Large] = game.Image1080, [ImageType.Banner] = game.ImageBanner,
+                };
+                var targets = new List<(ImageInfo target, string source)>();
+                foreach (var (type, path) in current)
+                {
+                    if (string.IsNullOrEmpty(path)) continue;
+                    var target = GetGameImageInfo(game.Id, type);
+                    if (type == ImageType.Banner) target.VerticalOffset = game.ImageBannerVerticalOffset;
+                    var source = GetSourceImagePath(target.LocalPath);
+                    if (File.Exists(source)) targets.Add((target, source));
+                }
+                if (targets.Count == 0) continue;
+                try
+                {
+                    foreach (var (target, source) in targets)
+                        _imageManager.ResizeImage(await File.ReadAllBytesAsync(source), game, new[] { target }, saveOriginal: false);
+                    redrawn++;
+                }
+                catch { /* damaged original: keep the existing images */ }
+            }
+            return redrawn;
+        }
+
         public static string GetSourceImagePath(string imagePath)
         {
             return Path.Combine(Path.GetDirectoryName(imagePath), "source", Path.GetFileName(imagePath));

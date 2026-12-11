@@ -18,6 +18,7 @@
           <NativeMenuItemSeparator/>
           <NativeMenuItem Header="Mark Selected for MicroSD" Gesture="Cmd+K" Click="MarkSelected_Click"/>
           <NativeMenuItem Header="Auto-scrape Selected" Click="AutoScrape_Click"/>
+          <NativeMenuItem Header="Redraw All Artwork" Click="RedrawArtwork_Click"/>
           <NativeMenuItem Header="Delete Selected…" Gesture="Cmd+Back" Click="DeleteSelected_Click"/>
           <NativeMenuItemSeparator/>
           <NativeMenuItem Header="Show Library Folder in Finder" Click="OpenDataFolder_Click"/>
