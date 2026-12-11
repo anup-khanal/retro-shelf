@@ -247,8 +247,44 @@ namespace EverLoader.Services
                     outPx[o + 3] = (byte)A;
                 }
             }
+            // The Evercade shows the small cover enlarged, which softens it; a light sharpen after shrinking
+            // keeps it crisp on the device (chosen by comparing versions on a Super Pocket).
+            if (sw > width || sh > height) Sharpen(outPx, width, height, 0.7, 0.6);
             System.Runtime.InteropServices.Marshal.Copy(outPx, 0, dst.GetPixels(), outPx.Length);
             return dst;
+        }
+
+        /// <summary>Unsharp mask on premultiplied RGBA: px += amount * (px - gaussianBlur(px, sigma)).</summary>
+        private static void Sharpen(byte[] px, int width, int height, double sigma, double amount)
+        {
+            int r = (int)Math.Ceiling(sigma * 3);
+            var k = new double[2 * r + 1];
+            double sum = 0;
+            for (int i = -r; i <= r; i++) { k[i + r] = Math.Exp(-i * i / (2 * sigma * sigma)); sum += k[i + r]; }
+            for (int i = 0; i < k.Length; i++) k[i] /= sum;
+
+            var h = new double[px.Length];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                    for (int c = 0; c < 4; c++)
+                    {
+                        double v = 0;
+                        for (int i = -r; i <= r; i++) v += px[(y * width + Math.Clamp(x + i, 0, width - 1)) * 4 + c] * k[i + r];
+                        h[(y * width + x) * 4 + c] = v;
+                    }
+            var orig = (byte[])px.Clone();
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    int o = (y * width + x) * 4;
+                    var blurred = new double[4];
+                    for (int c = 0; c < 4; c++)
+                        for (int i = -r; i <= r; i++) blurred[c] += h[(Math.Clamp(y + i, 0, height - 1) * width + x) * 4 + c] * k[i + r];
+                    var A = Math.Clamp(Math.Round(orig[o + 3] + amount * (orig[o + 3] - blurred[3])), 0, 255);
+                    for (int c = 0; c < 3; c++)
+                        px[o + c] = (byte)Math.Clamp(Math.Round(orig[o + c] + amount * (orig[o + c] - blurred[c])), 0, A);
+                    px[o + 3] = (byte)A;
+                }
         }
 
         /// <summary>Width of the original image a game's banner was made from (0 if unknown).</summary>
