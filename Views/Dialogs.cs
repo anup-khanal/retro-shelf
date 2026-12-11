@@ -153,7 +153,7 @@ namespace EverLoader.Views
             panel.Children.Add(link);
             panel.Children.Add(new TextBlock
             {
-                Text = "Disclaimer: RetroShelf is not affiliated in any way with EVERCADE™.\nRetroShelf does not support or condone piracy.",
+                Text = "RetroShelf does not support or condone piracy.",
                 FontSize = 11, Opacity = 0.7, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap
             });
             panel.Children.Add(ButtonRow(ok));
