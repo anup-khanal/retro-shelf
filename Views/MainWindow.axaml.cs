@@ -358,8 +358,8 @@ namespace EverLoader.Views
             cbCheckAll.IsVisible = selectLinks.IsVisible = total > 0;
             cbCheckAll.IsChecked = on == 0 ? false : on == total ? true : (bool?)null;
             lblCheckAll.Text = on == total && total > 0
-                ? $"All {total} checked for MicroSD"
-                : $"Check all {total} for MicroSD" + (on > 0 ? $" ({on} checked)" : "");
+                ? $"All {total} marked for MicroSD"
+                : $"Mark all {total} for MicroSD" + (on > 0 ? $" ({on} marked)" : "");
         }
 
         private void CheckAll_Click(object sender, RoutedEventArgs e)

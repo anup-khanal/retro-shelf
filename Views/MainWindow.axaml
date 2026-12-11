@@ -147,21 +147,25 @@
         <DockPanel x:Name="toolbarRow" DockPanel.Dock="Top" Margin="28,0,28,10">
           <TextBox x:Name="tbSearch" DockPanel.Dock="Right" Width="200" Margin="12,0,0,0" Watermark="🔍  Search games" TextChanged="Search_TextChanged"/>
           <StackPanel x:Name="selectLinks" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-            <Button Classes="link" Padding="6,2" Click="SelectAll_Click" ToolTip.Tip="Select every game shown (⌘A)">
-              <TextBlock Text="Select all" FontSize="12"/>
+            <TextBlock Text="Select:" Classes="muted" FontSize="12" VerticalAlignment="Center"
+                       ToolTip.Tip="Selected games (purple outline) are what Fetch Info, Redraw art and Delete work on. Selecting doesn't change what goes on the MicroSD."/>
+            <Button Classes="link" Padding="4,2" Click="SelectAll_Click"
+                    ToolTip.Tip="Select every game shown (⌘A), for Fetch Info, Redraw art or Delete. Doesn't change what goes on the MicroSD.">
+              <TextBlock Text="All" FontSize="12"/>
             </Button>
             <TextBlock Text="·" Classes="muted" VerticalAlignment="Center"/>
-            <Button Classes="link" Padding="6,2" Click="SelectNone_Click">
-              <TextBlock Text="Select none" FontSize="12"/>
+            <Button Classes="link" Padding="4,2" Click="SelectNone_Click" ToolTip.Tip="Clear the selection">
+              <TextBlock Text="None" FontSize="12"/>
             </Button>
-            <TextBlock Text="·" Classes="muted" VerticalAlignment="Center"/>
+            <TextBlock Text="│" Classes="muted" VerticalAlignment="Center" Margin="4,0"/>
             <Button x:Name="btnRedraw" Classes="link" Padding="6,2" IsEnabled="False" Click="RedrawButton_Click"
                     ToolTip.Tip="Select games first (⌘A selects all), then redraw their artwork">
               <TextBlock x:Name="lblRedraw" Text="🖌 Redraw art" FontSize="12"/>
             </Button>
           </StackPanel>
-          <CheckBox x:Name="cbCheckAll" Click="CheckAll_Click" VerticalAlignment="Center" ToolTip.Tip="Tick or untick every game shown for the MicroSD">
-            <TextBlock x:Name="lblCheckAll" Text="Check all for MicroSD" FontSize="12"/>
+          <CheckBox x:Name="cbCheckAll" Click="CheckAll_Click" VerticalAlignment="Center"
+                    ToolTip.Tip="Mark (✓) or unmark every game shown. Sync puts the marked games on the MicroSD and removes the rest.">
+            <TextBlock x:Name="lblCheckAll" Text="Mark all for MicroSD" FontSize="12"/>
           </CheckBox>
         </DockPanel>
         <Border x:Name="scrapeBar" DockPanel.Dock="Top" IsVisible="False" Margin="28,0,28,12" Padding="14,10" CornerRadius="10"
