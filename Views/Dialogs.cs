@@ -135,8 +135,8 @@ namespace EverLoader.Views
                 logo = new Image { Source = new Bitmap(AssetLoader.Open(new Uri("avares://RetroShelf/Assets/AppIcon.png"))), Height = 96, Margin = new Thickness(0, 0, 0, 10) };
             }
             catch { }
-            var link = new Button { Content = "EverSD.com", Classes = { "link" }, Foreground = Brushes.DodgerBlue, HorizontalAlignment = HorizontalAlignment.Center };
-            link.Click += (_, _) => OpenUrl("https://eversd.com");
+            var link = new Button { Content = "github.com/anup-khanal/retro-shelf", Classes = { "link" }, Foreground = Brushes.DodgerBlue, HorizontalAlignment = HorizontalAlignment.Center };
+            link.Click += (_, _) => OpenUrl("https://github.com/anup-khanal/retro-shelf");
             var ok = new Button { Content = "OK", IsDefault = true, IsCancel = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
             ok.Click += (_, _) => w.Close();
             var panel = new StackPanel { Margin = new Thickness(24), Spacing = 6 };
@@ -145,7 +145,7 @@ namespace EverLoader.Views
             {
                 TextWrapping = TextWrapping.Wrap,
                 Text = $"RetroShelf for macOS, version {Constants.AppVersion}.\n\n" +
-                       "A game library for loading games onto a MicroSD card to play on your Evercade™ with an EverSD cartridge.\n\nBased on the open-source EverLoader (GPL-3.0) by the EverSD team.\n\n" +
+                       "A game library for loading games onto a MicroSD card to play on your Evercade™.\n\nBased on the open-source EverLoader (GPL-3.0).\n\n" +
                        "External components used:\n- TheGamesDBApiWrapper by Malte Peters\n- Crc32.NET by force\n- Avalonia UI\n- SkiaSharp\n- Retro game console icons by KyleBing (github.com/KyleBing/retro-game-console-icons), CC BY 4.0, resized\n\n" +
                        $"Game data folder:\n{Constants.APP_ROOT_FOLDER}"
             });
@@ -153,7 +153,7 @@ namespace EverLoader.Views
             panel.Children.Add(link);
             panel.Children.Add(new TextBlock
             {
-                Text = "Disclaimer: EverSD, EverLoader and RetroShelf are not affiliated in any way with EVERCADE™.\nEverSD does not support or condone piracy.",
+                Text = "Disclaimer: RetroShelf is not affiliated in any way with EVERCADE™.\nRetroShelf does not support or condone piracy.",
                 FontSize = 11, Opacity = 0.7, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap
             });
             panel.Children.Add(ButtonRow(ok));
