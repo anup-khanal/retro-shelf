@@ -359,7 +359,7 @@ namespace EverLoader.Views
             cbCheckAll.IsChecked = on == 0 ? false : on == total ? true : (bool?)null;
             lblCheckAll.Text = on == total && total > 0
                 ? $"All {total} marked for MicroSD"
-                : $"Mark all {total} for MicroSD" + (on > 0 ? $" ({on} marked)" : "");
+                : $"Mark all {total} for MicroSD"; // how many are marked is shown under the title
         }
 
         private void CheckAll_Click(object sender, RoutedEventArgs e)
