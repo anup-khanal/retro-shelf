@@ -50,7 +50,7 @@ for ARCH in "${ARCHS[@]}"; do
   <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSRemovableVolumesUsageDescription</key><string>RetroShelf copies your games to the EverSD MicroSD card.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>RetroShelf copies your games to your MicroSD card.</string>
 </dict>
 </plist>
 PLIST

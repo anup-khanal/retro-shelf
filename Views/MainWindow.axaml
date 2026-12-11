@@ -66,7 +66,7 @@
               <Image Source="avares://RetroShelf/Assets/AppIcon.png" Width="30" Height="30"/>
               <TextBlock Text="RetroShelf" FontSize="19" FontWeight="Bold" VerticalAlignment="Center"/>
             </StackPanel>
-            <TextBlock Text="Game library for EverSD" Classes="muted" FontSize="11" Margin="38,0,0,0"/>
+            <TextBlock Text="Retro game library" Classes="muted" FontSize="11" Margin="38,0,0,0"/>
           </StackPanel>
 
           <!-- MicroSD card panel -->
@@ -81,7 +81,7 @@
                 </StackPanel>
               </DockPanel>
               <TextBlock x:Name="lblSdPath" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" IsVisible="False"/>
-              <TextBox x:Name="tbCartName" Text="My Games" Watermark="Cartridge name" IsEnabled="False" ToolTip.Tip="Name shown on your Evercade for this cartridge"/>
+              <TextBox x:Name="tbCartName" Text="My Games" Watermark="Cartridge name" IsEnabled="False" ToolTip.Tip="Name shown on your console for this cartridge"/>
               <Grid ColumnDefinitions="*,6,Auto">
                 <Button x:Name="btnSyncToSD" Grid.Column="0" Classes="accent" IsEnabled="False" HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center" Padding="8" Click="SyncButton_Click">
@@ -448,7 +448,7 @@
                   <TextBlock Text="EMULATOR" Classes="label"/>
                   <Border Background="{StaticResource CardBg}" CornerRadius="10" Padding="12">
                     <StackPanel Spacing="6">
-                      <RadioButton x:Name="rbInternalCore" GroupName="core" Content="Built-in Evercade emulator" IsCheckedChanged="CoreRadio_Changed"/>
+                      <RadioButton x:Name="rbInternalCore" GroupName="core" Content="Built-in emulator" IsCheckedChanged="CoreRadio_Changed"/>
                       <RadioButton x:Name="rbRetroArchCore" GroupName="core" Content="RetroArch core" IsCheckedChanged="CoreRadio_Changed"/>
                       <ComboBox x:Name="cbRetroArchCore" HorizontalAlignment="Stretch" IsEnabled="False" Margin="28,0,0,0" SelectionChanged="RetroArchCore_SelectionChanged">
                         <ComboBox.ItemTemplate>
@@ -463,7 +463,7 @@
                     </StackPanel>
                   </Border>
 
-                  <TextBlock Text="BUTTON LABELS SHOWN ON THE EVERCADE" Classes="label"/>
+                  <TextBlock Text="BUTTON LABELS SHOWN ON THE CONSOLE" Classes="label"/>
                   <Grid x:Name="mappingGrid" ColumnDefinitions="52,*,14,52,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                     <TextBlock Grid.Row="0" Grid.Column="0" Text="A" FontWeight="Bold" VerticalAlignment="Center"/>
                     <TextBox   Grid.Row="0" Grid.Column="1" x:Name="tbMappingA" Tag="a"/>

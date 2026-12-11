@@ -39,8 +39,24 @@ Open it and drag RetroShelf to Applications.
 The app is ad-hoc signed, not notarized. The first time, macOS blocks it: try to open it once, then go to
 **System Settings → Privacy & Security** and click **Open Anyway**.
 
+## EverLoader and EverSD
+RetroShelf works with the **EverSD**, a MicroSD cartridge for the Evercade™ made by the EverSD team ([eversd.com](https://eversd.com)).
+The EverSD team also makes **[EverLoader](https://github.com/EverSD-Cart/EverLoader)**, an open-source (GPL-3.0) Windows app
+for loading games onto the card. RetroShelf is a macOS app built on EverLoader's code. It writes cards in the same layout, so
+a card made with either app works with the other.
+
+- **Supported systems:** see EverLoader's [supported systems list](https://github.com/EverSD-Cart/EverLoader/blob/main/Docs/SUPPORTED_SYSTEMS.md).
+- **Help and news:** [eversd.com](https://eversd.com) and the EverSD Discord.
+
+The app itself doesn't name EverSD or Evercade. This section is where they're credited.
+
+### RetroArch
+Some systems run on RetroArch instead of the cartridge's built-in emulators. RetroShelf tells you when a marked game needs it.
+Download **RetroArch for EverSD** from [eversd.com/downloads](https://eversd.com/downloads) and extract it to the root of the
+MicroSD card, so there is a `retroarch` folder at the top level.
+
 ## TheGamesDB API key
-Box art, descriptions and banners come from TheGamesDB.net. The EverSD team keeps its key private, so use
+Box art, descriptions and banners come from TheGamesDB.net. There is no shared key (the EverSD team keeps EverLoader's key private), so use
 **Settings → TheGamesDB API Key…** to enter your own, then restart. You can also put a `secrets.json` next to the
 project before building to embed a key:
 ```json
@@ -74,7 +90,7 @@ Requires the .NET 10 SDK.
 dotnet run                # run from source
 ```
 
-Disclaimer: EverSD, EverLoader and RetroShelf are not affiliated in any way with EVERCADE™. EverSD does not support or condone piracy.
+Disclaimer: RetroShelf, EverSD and EverLoader are not affiliated in any way with EVERCADE™. RetroShelf does not support or condone piracy.
 
 ## Download counts
 The Downloads badge above shows the total across all releases. For a count per release and per file, run:

@@ -145,7 +145,7 @@ namespace EverLoader.Views
             {
                 TextWrapping = TextWrapping.Wrap,
                 Text = $"RetroShelf for macOS, version {Constants.AppVersion}.\n\n" +
-                       "A game library for loading games onto a MicroSD card to play on your Evercade™.\n\nBased on the open-source EverLoader (GPL-3.0).\n\n" +
+                       "A game library for loading your games onto a MicroSD card.\n\nBased on the open-source EverLoader (GPL-3.0).\n\n" +
                        "External components used:\n- TheGamesDBApiWrapper by Malte Peters\n- Crc32.NET by force\n- Avalonia UI\n- SkiaSharp\n- Retro game console icons by KyleBing (github.com/KyleBing/retro-game-console-icons), CC BY 4.0, resized\n\n" +
                        $"Game data folder:\n{Constants.APP_ROOT_FOLDER}"
             });
@@ -181,7 +181,7 @@ namespace EverLoader.Views
                 {
                     new TextBlock { TextWrapping = TextWrapping.Wrap, Text =
                         "RetroShelf fetches game descriptions, box art and banners from TheGamesDB.net. " +
-                        "The EverSD team does not publish their API key, so enter your own key (or ask for one on the EverSD Discord). " +
+                        "There is no shared key, so enter your own. " +
                         "RetroShelf needs a restart after changing the key." },
                     link,
                     tb,
@@ -331,7 +331,7 @@ namespace EverLoader.Views
                     tbName,
                     new TextBlock { Text = "Select image for folder icon:", Classes = { "label" } },
                     Row(tbIcon, browseIcon),
-                    new TextBlock { Text = "Select wallpaper (optional, needs the \"Custom\" theme on your Evercade):", Classes = { "label" }, TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = "Select wallpaper (optional, needs the \"Custom\" theme on your console):", Classes = { "label" }, TextWrapping = TextWrapping.Wrap },
                     Row(tbWall, browseWall),
                     status,
                     ButtonRow(cancel, ok)

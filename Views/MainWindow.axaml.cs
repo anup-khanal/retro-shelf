@@ -1326,7 +1326,7 @@ namespace EverLoader.Views
                 {
                     _lastAutoDetectedSd = card.Path;
                     await SelectSDDrive(card.Path);
-                    ShowToast($"Found EverSD card “{card.Name}”");
+                    ShowToast($"Found MicroSD card “{card.Name}”");
                 }
                 else if (card == null) _lastAutoDetectedSd = null;
             }
@@ -1566,9 +1566,9 @@ namespace EverLoader.Views
             {
                 if (await Dialogs.Message(this,
                     "Some marked games use RetroArch, but there is no 'retroarch' folder in the root of your MicroSD card.\n\n" +
-                    "Download RetroArch for EverSD from eversd.com/downloads and extract it to the root of the card.",
-                    "RetroArch not found", MsgIcon.Warning, okText: "Open eversd.com", cancelText: "OK"))
-                    Dialogs.OpenUrl("https://eversd.com/downloads");
+                    "Download the RetroArch package for your cartridge and extract it to the root of the card. The RetroShelf README says where to get it.",
+                    "RetroArch not found", MsgIcon.Warning, okText: "Open README", cancelText: "OK"))
+                    Dialogs.OpenUrl("https://github.com/anup-khanal/retro-shelf#retroarch");
                 return;
             }
             foreach (var game in _gamesManager.Games.Where(g => g.IsSelected))
@@ -1598,7 +1598,7 @@ namespace EverLoader.Views
             await RefreshSdImportButton();
             if (SDDrive.StartsWith("/Volumes/"))
             {
-                if (await Dialogs.Message(this, $"{count} game{(count == 1 ? " is" : "s are")} on your MicroSD. Eject the card now so you can put it in your EverSD cartridge?",
+                if (await Dialogs.Message(this, $"{count} game{(count == 1 ? " is" : "s are")} on your MicroSD. Eject the card now so you can put it in your cartridge?",
                     "Sync complete 🎉", MsgIcon.Info, okText: "Eject", cancelText: "Not now"))
                     await EjectSd();
             }
