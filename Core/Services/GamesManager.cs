@@ -949,15 +949,11 @@ namespace EverLoader.Services
             }
         }
 
-        /// <summary>Raise when the way artwork is drawn changes, so existing libraries get redrawn once.
-        /// 2 = Lanczos resize + light sharpen (1.3.2).</summary>
-        public const int ArtworkVersion = 2;
-
-        /// <summary>Redraws every game's box art and banner from the originals kept in images/source.
-        /// The redrawn files are newer than the copies on the MicroSD, so the next sync replaces them.</summary>
-        public async Task<int> RedrawArtwork(IProgress<(string, int, int)> progress)
+        /// <summary>Redraws the games' box art and banners from the originals kept in images/source, with the
+        /// current drawing method. The redrawn files are newer than the copies on the MicroSD, so the next sync replaces them.</summary>
+        public async Task<int> RedrawArtwork(IEnumerable<string> gameIds, IProgress<(string, int, int)> progress)
         {
-            var games = _games.Values.ToList();
+            var games = gameIds.Select(GetGameById).Where(g => g != null).ToList();
             int done = 0, redrawn = 0;
             foreach (var game in games)
             {

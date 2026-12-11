@@ -121,18 +121,6 @@ namespace EverLoader.Views
             BuildNav(selectKey: nameof(RomFeatureFilter.AllRoms));
             UpdateSelectedCount();
 
-            // artwork drawn by an older version: redraw it once with the current method
-            var settings = _userSettingsManager.UserSettings;
-            if (settings.ArtworkVersion < GamesManager.ArtworkVersion)
-            {
-                if (_gamesManager.Games.Any())
-                {
-                    var n = await RedrawArtwork("Updating artwork for the new, sharper covers…");
-                    if (n > 0) ShowToast($"Covers redrawn for {n} games: sync to update them on the MicroSD", 6);
-                }
-                settings.ArtworkVersion = GamesManager.ArtworkVersion;
-            }
-
             _ = Task.Run(async () => { try { await _romManager.Init(); } catch { } });
 
             // watch for MicroSD cards being inserted / removed
@@ -346,6 +334,11 @@ namespace EverLoader.Views
             var n = SelectedCards.Count();
             btnFetchInfo.IsEnabled = n > 0 && _scrapeCts == null;
             lblFetchInfo.Text = n > 1 ? $"✨  Fetch Info ({n})" : "✨  Fetch Info";
+            btnRedraw.IsEnabled = n > 0 && _scrapeCts == null;
+            lblRedraw.Text = n > 1 ? $"🖌 Redraw art ({n})" : "🖌 Redraw art";
+            ToolTip.SetTip(btnRedraw, n == 0
+                ? "Select games first (⌘A selects all), then redraw their artwork"
+                : $"Redraw box art and banner for {(n == 1 ? "the selected game" : $"the {n} selected games")} from the saved originals with the latest, sharper method. Nothing is downloaded.");
             ToolTip.SetTip(btnFetchInfo, n == 0
                 ? "Select games first (⌘A selects all), then fetch their description and artwork"
                 : $"Fetch description, box art and banner for {(n == 1 ? "the selected game" : $"the {n} selected games")} from {ScrapeSource}");
@@ -1669,18 +1662,25 @@ namespace EverLoader.Views
             await Dialogs.Message(this, "Saved. Quit and reopen RetroShelf to start using the new key.", "API key saved");
         }
 
-        private async Task<int> RedrawArtwork(string text)
-        {
-            int n = 0;
-            try { await RunWithProgress(text, p => Task.Run(async () => n = await _gamesManager.RedrawArtwork(p))); }
-            catch (Exception ex) { await Dialogs.Message(this, $"Could not redraw the artwork.\n\n{ex.Message}", "Redraw failed", MsgIcon.Error); }
-            return n;
-        }
+        private void RedrawButton_Click(object sender, RoutedEventArgs e) => RedrawArtwork_Click(sender, e);
 
         private async void RedrawArtwork_Click(object sender, EventArgs e)
         {
-            var n = await RedrawArtwork("Redrawing artwork…");
-            ShowToast($"Covers redrawn for {n} games: sync to update them on the MicroSD", 6);
+            var ids = SelectedCards.Select(c => c.Id).ToList();
+            if (ids.Count == 0)
+            {
+                await Dialogs.Message(this, "Select the games to redraw first (⌘A selects all).", "No games selected");
+                return;
+            }
+            int n = 0;
+            try { await RunWithProgress("Redrawing artwork…", p => Task.Run(async () => n = await _gamesManager.RedrawArtwork(ids, p))); }
+            catch (Exception ex)
+            {
+                await Dialogs.Message(this, $"Could not redraw the artwork.\n\n{ex.Message}", "Redraw failed", MsgIcon.Error);
+                return;
+            }
+            ShowToast(n == 0 ? "No saved artwork to redraw for the selected games"
+                : $"Artwork redrawn for {n} game{(n == 1 ? "" : "s")}. Sync to copy it to the MicroSD", 6);
         }
 
         private void OpenDataFolder_Click(object sender, EventArgs e) => Dialogs.OpenUrl(Constants.APP_ROOT_FOLDER);

@@ -18,7 +18,7 @@
           <NativeMenuItemSeparator/>
           <NativeMenuItem Header="Mark Selected for MicroSD" Gesture="Cmd+K" Click="MarkSelected_Click"/>
           <NativeMenuItem Header="Auto-scrape Selected" Click="AutoScrape_Click"/>
-          <NativeMenuItem Header="Redraw All Artwork" Click="RedrawArtwork_Click"/>
+          <NativeMenuItem Header="Redraw Artwork for Selected" Click="RedrawArtwork_Click"/>
           <NativeMenuItem Header="Delete Selected…" Gesture="Cmd+Back" Click="DeleteSelected_Click"/>
           <NativeMenuItemSeparator/>
           <NativeMenuItem Header="Show Library Folder in Finder" Click="OpenDataFolder_Click"/>
@@ -145,7 +145,7 @@
           </Grid>
         </Border>
         <DockPanel x:Name="toolbarRow" DockPanel.Dock="Top" Margin="28,0,28,10">
-          <TextBox x:Name="tbSearch" DockPanel.Dock="Right" Width="220" Margin="12,0,0,0" Watermark="🔍  Search games" TextChanged="Search_TextChanged"/>
+          <TextBox x:Name="tbSearch" DockPanel.Dock="Right" Width="200" Margin="12,0,0,0" Watermark="🔍  Search games" TextChanged="Search_TextChanged"/>
           <StackPanel x:Name="selectLinks" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <Button Classes="link" Padding="6,2" Click="SelectAll_Click" ToolTip.Tip="Select every game shown (⌘A)">
               <TextBlock Text="Select all" FontSize="12"/>
@@ -153,6 +153,11 @@
             <TextBlock Text="·" Classes="muted" VerticalAlignment="Center"/>
             <Button Classes="link" Padding="6,2" Click="SelectNone_Click">
               <TextBlock Text="Select none" FontSize="12"/>
+            </Button>
+            <TextBlock Text="·" Classes="muted" VerticalAlignment="Center"/>
+            <Button x:Name="btnRedraw" Classes="link" Padding="6,2" IsEnabled="False" Click="RedrawButton_Click"
+                    ToolTip.Tip="Select games first (⌘A selects all), then redraw their artwork">
+              <TextBlock x:Name="lblRedraw" Text="🖌 Redraw art" FontSize="12"/>
             </Button>
           </StackPanel>
           <CheckBox x:Name="cbCheckAll" Click="CheckAll_Click" VerticalAlignment="Center" ToolTip.Tip="Tick or untick every game shown for the MicroSD">
